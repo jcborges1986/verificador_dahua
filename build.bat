@@ -127,12 +127,16 @@ python tools\licencias_terceros.py "dist\VerificadorDahua\verificador\licencias"
 REM La licencia del propio verificador (GPL-3.0): la abre «Acerca de» desde aqui.
 copy /Y "LICENSE" "dist\VerificadorDahua\verificador\licencias\VerificadorDahua-LICENSE-GPL-3.0.txt" >nul
 if errorlevel 1 echo [AVISO] No se pudo copiar LICENSE a verificador\licencias.
+REM Y su excepcion de enlace para el NetSDK de Dahua (seccion 7 de la GPL-3.0).
+copy /Y "LICENSE-EXCEPTION.txt" "dist\VerificadorDahua\verificador\licencias\VerificadorDahua-LICENSE-EXCEPTION-NetSDK.txt" >nul
+if errorlevel 1 echo [AVISO] No se pudo copiar LICENSE-EXCEPTION.txt a verificador\licencias.
 REM Avisos del software libre que llevan dentro las DLL del NetSDK de Dahua (OpenSSL, zlib,
 REM boost...): el NetSDK pide repartirlos con sus DLL.
 mkdir "%DESTINO%\licencias" >nul 2>&1
 copy /Y "docs\licencias\NetSDK-software-libre.txt" "%DESTINO%\licencias\NetSDK-software-libre.txt" >nul
 copy /Y "terceros\dh_p2p\LICENSE" "%DESTINO%\licencias\dh-p2p-LICENSE.txt" >nul
 copy /Y "LICENSE" "%DESTINO%\licencias\VerificadorDahua-LICENSE-GPL-3.0.txt" >nul
+copy /Y "LICENSE-EXCEPTION.txt" "%DESTINO%\licencias\VerificadorDahua-LICENSE-EXCEPTION-NetSDK.txt" >nul
 
 echo.
 echo [6/7] Lista de CVE, dh-fwd.exe y version...

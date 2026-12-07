@@ -34,9 +34,17 @@ AZUL = "#1f3a5f"
 # Licencia del propio verificador (pedido 07/12/2026: que salga en «Acerca de»). El
 # titular y el año, los de la cabecera de verificador.py y el LICENSE del repositorio.
 # build.bat copia el LICENSE a licencias\ con este nombre, junto a TERCEROS.txt.
+# Con un permiso adicional (sección 7 de la GPL-3.0) para usarlo con las bibliotecas
+# del NetSDK de Dahua (decisión 07/12/2026): LICENSE-EXCEPTION.txt, copiado como
+# EXCEPCION_ARCHIVO.
 COPYRIGHT = "Copyright (C) 2026 Juan Borges"
 LICENCIA = "GPL-3.0"
 LICENCIA_ARCHIVO = "VerificadorDahua-LICENSE-GPL-3.0.txt"
+EXCEPCION_ARCHIVO = "VerificadorDahua-LICENSE-EXCEPTION-NetSDK.txt"
+# Dónde está cada texto en el código fuente: raíz del repositorio del verificador, o
+# docs\licencias\ (con el nombre del compilado) en el del Auditor.
+_LICENCIAS = {"licencia": (LICENCIA_ARCHIVO, "LICENSE"),
+              "excepcion": (EXCEPCION_ARCHIVO, "LICENSE-EXCEPTION.txt")}
 LICENCIA_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 FONDO = "#f3f4f6"
 COLORES = {  # nivel: (fondo de la fila, texto, recuadro del resumen)
@@ -1134,17 +1142,25 @@ class VentanaPortable(tk.Tk):
             enlace.url = url   # las pruebas comprueban adónde lleva cada enlace
             enlace.bind("<Button-1>", lambda e, u=url: webbrowser.open(u))
         self._huella_en(cuerpo, portable.programa_a_verificar())
-        tk.Label(cuerpo, text=f"Licencia {LICENCIA} · {COPYRIGHT}", bg="white", fg="#333",
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(12, 0))
+        tk.Label(cuerpo, text=f"Licencia {LICENCIA} con excepción de enlace para el NetSDK de "
+                 f"Dahua · {COPYRIGHT}", bg="white", fg="#333", font=("Segoe UI", 9, "bold"),
+                 justify="left", wraplength=int(460 * self.escala)).pack(anchor="w", pady=(12, 0))
         tk.Label(cuerpo, text="Software libre: puedes redistribuirlo y modificarlo bajo la "
-                 "Licencia Pública General de GNU, versión 3. Se distribuye SIN NINGUNA "
-                 "GARANTÍA.", bg="white", fg="#666", font=("Segoe UI", 8), justify="left",
+                 "Licencia Pública General de GNU, versión 3, con permiso adicional para usarlo "
+                 "con las bibliotecas del NetSDK de Dahua, que siguen bajo la licencia de Dahua. "
+                 "Se distribuye SIN NINGUNA GARANTÍA.", bg="white", fg="#666",
+                 font=("Segoe UI", 8), justify="left",
                  wraplength=int(460 * self.escala)).pack(anchor="w")
         licencia = tk.Label(cuerpo, text="📜 Texto de la licencia (GPL-3.0)", bg="white",
                             fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "underline"))
         licencia.pack(anchor="w")
         licencia.abrir = self.licencia   # las pruebas comprueban qué abre
         licencia.bind("<Button-1>", lambda e: licencia.abrir())
+        excepcion = tk.Label(cuerpo, text="📜 Excepción para el NetSDK de Dahua", bg="white",
+                             fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "underline"))
+        excepcion.pack(anchor="w")
+        excepcion.abrir = lambda: self.licencia("excepcion")
+        excepcion.bind("<Button-1>", lambda e: excepcion.abrir())
         creditos = tk.Label(cuerpo, text="📄 Créditos y licencias de terceros", bg="white",
                             fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "underline"))
         creditos.pack(anchor="w", pady=(6, 0))
@@ -1158,20 +1174,28 @@ class VentanaPortable(tk.Tk):
         v.bind("<Escape>", lambda e: v.destroy())
         return v
 
-    def licencia(self):
-        """Abre el texto de la licencia del verificador: licencias\\<LICENCIA_ARCHIVO>
-        (programa compilado), el del código fuente (LICENSE en el repositorio del
-        verificador, docs\\licencias\\<LICENCIA_ARCHIVO> en el del Auditor) o, si no está
-        ninguno, la página de la GPL-3.0. Devuelve lo que abrió."""
+    def licencia(self, cual="licencia"):
+        """Abre la licencia del verificador («licencia»: GPL-3.0) o su excepción para el
+        NetSDK («excepcion»): la de licencias\\ del programa compilado o la del código
+        fuente (docs\\licencias\\ en el repositorio del Auditor, la raíz en el del
+        verificador). Sin ninguna, la GPL en gnu.org (la excepción no está en ninguna web: se
+        avisa). Devuelve lo que abrió (None si nada)."""
+        compilado, en_raiz = _LICENCIAS[cual]
         fuente = os.path.dirname(os.path.abspath(__file__))
-        for ruta in (os.path.join(_ns()._carpeta_programa(), "licencias", LICENCIA_ARCHIVO),
-                     os.path.join(fuente, "LICENSE"),
-                     os.path.join(fuente, "docs", "licencias", LICENCIA_ARCHIVO)):
+        # docs\licencias antes que la raíz: en el repositorio del Auditor, la raíz tiene
+        # la licencia y la excepción del Auditor, no las del verificador.
+        for ruta in (os.path.join(_ns()._carpeta_programa(), "licencias", compilado),
+                     os.path.join(fuente, "docs", "licencias", compilado),
+                     os.path.join(fuente, en_raiz)):
             if os.path.isfile(ruta):
                 self._abrir(ruta)
                 return ruta
-        webbrowser.open(LICENCIA_URL)
-        return LICENCIA_URL
+        if cual == "licencia":
+            webbrowser.open(LICENCIA_URL)
+            return LICENCIA_URL
+        messagebox.showinfo("Licencia", f"No encuentro {compilado} en la carpeta «licencias» "
+                            "junto al programa.", parent=self)
+        return None
 
     def creditos(self):
         """Abre licencias\\TERCEROS.txt (o la carpeta licencias si no está)."""

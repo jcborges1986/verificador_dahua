@@ -216,7 +216,7 @@ solo la parte que mira: algunos textos aún dicen «Usa el Auditor» para lo que
 
 Copyright (C) 2026 Juan Borges.
 
-Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la **Licencia Pública General de GNU, versión 3** (GPL-3.0), publicada por la Free Software Foundation. Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA. Texto completo en [LICENSE](LICENSE).
+Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la **Licencia Pública General de GNU, versión 3** (GPL-3.0), publicada por la Free Software Foundation, con un **permiso adicional** (sección 7 de la GPL-3.0) para usarlo y distribuirlo junto con las bibliotecas del NetSDK de Dahua, que siguen bajo la licencia de Dahua y no pasan a ser GPL. Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA. Texto completo en [LICENSE](LICENSE) y la excepción en [LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt) (en español y en inglés; vale la inglesa en caso de duda).
 
 El código de terceros incluido conserva su licencia: `terceros/dh_p2p` (MIT) y la documentación de `terceros/dh-fwd` (MIT). El NetSDK de Dahua no forma parte de este repositorio.
 

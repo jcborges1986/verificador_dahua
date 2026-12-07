@@ -389,65 +389,98 @@ class Ventana(unittest.TestCase):
         v.destroy()
 
     def test_acerca_de_muestra_la_licencia(self):
-        """Pedido 07/12/2026: «Acerca de» dice la licencia del verificador (GPL-3.0, con
-        su titular) y enlaza su texto; los de terceros siguen en «Créditos y licencias»."""
+        """Pedido 07/12/2026: «Acerca de» dice la licencia del verificador (GPL-3.0 con
+        excepción de enlace para el NetSDK de Dahua, con su titular) y enlaza la licencia
+        y la excepción; los de terceros siguen en «Créditos y licencias»."""
         v = self.v.acerca_de()
         etiquetas = [w for w in v.winfo_children()[0].winfo_children()
                      if isinstance(w, vp.tk.Label)]
         textos = [w.cget("text") for w in etiquetas]
-        self.assertIn("Licencia GPL-3.0 · Copyright (C) 2026 Juan Borges", textos)
-        self.assertTrue(any("SIN NINGUNA GARANTÍA" in t for t in textos))
+        self.assertIn("Licencia GPL-3.0 con excepción de enlace para el NetSDK de Dahua · "
+                      "Copyright (C) 2026 Juan Borges", textos)
+        self.assertTrue(any("SIN NINGUNA GARANTÍA" in t and "NetSDK de Dahua" in t
+                            for t in textos))
         self.assertTrue(any("dh-p2p y dh-fwd (MIT)" in t for t in textos))
-        enlace = [w for w in etiquetas if w.cget("text") == "📜 Texto de la licencia (GPL-3.0)"]
-        self.assertEqual(len(enlace), 1)
-        self.assertTrue(enlace[0].bind("<Button-1>"))
-        self.assertEqual(enlace[0].abrir, self.v.licencia)
+        por_texto = {w.cget("text"): w for w in etiquetas}
+        enlace = por_texto["📜 Texto de la licencia (GPL-3.0)"]
+        self.assertTrue(enlace.bind("<Button-1>"))
+        self.assertEqual(enlace.abrir, self.v.licencia)
+        excepcion = por_texto["📜 Excepción para el NetSDK de Dahua"]
+        self.assertTrue(excepcion.bind("<Button-1>"))
+        with mock.patch.object(vp.VentanaPortable, "licencia", side_effect=lambda c: c):
+            self.assertEqual(excepcion.abrir(), "excepcion")
         v.destroy()
 
-    def test_licencia_abre_el_texto_o_la_web(self):
-        import shutil
-        import tempfile
+    def _textos_fuente(self):
+        """La licencia y la excepción del verificador en el código fuente: en la raíz del
+        repositorio del verificador, en docs/licencias/ en el del Auditor (cuya raíz
+        tiene las del Auditor)."""
         raiz = os.path.dirname(os.path.abspath(vp.__file__))
+        fuentes = {}
+        for cual, (compilado, en_raiz) in vp._LICENCIAS.items():
+            fuentes[cual] = [r for r in (os.path.join(raiz, "docs", "licencias", compilado),
+                                         os.path.join(raiz, en_raiz))
+                             if os.path.isfile(r)][0]
+        return raiz, fuentes
+
+    def test_textos_de_la_licencia_y_la_excepcion(self):
+        raiz, fuentes = self._textos_fuente()
         # El titular es el de la cabecera de verificador.py (en el repositorio del
-        # verificador; la copia del Auditor no la lleva) y el texto, la GPL-3.0: LICENSE
-        # en el repositorio del verificador, docs/licencias/ en el del Auditor.
+        # verificador; la copia del Auditor no la lleva).
         with open(os.path.join(raiz, "verificador.py"), encoding="utf-8") as f:
             cabecera = f.read()
         if "Copyright" in cabecera:
             self.assertIn(vp.COPYRIGHT, cabecera)
-        fuente = [r for r in (os.path.join(raiz, "LICENSE"),
-                              os.path.join(raiz, "docs", "licencias", vp.LICENCIA_ARCHIVO))
-                  if os.path.isfile(r)][0]
-        with open(fuente, encoding="utf-8") as f:
+        with open(fuentes["licencia"], encoding="utf-8") as f:
             self.assertIn("GNU GENERAL PUBLIC LICENSE", f.read(400))
+        with open(fuentes["excepcion"], encoding="utf-8") as f:
+            excepcion = f.read()
+        for frase in (vp.COPYRIGHT, "Verificador Dahua - Linking exception for the Dahua NetSDK",
+                      "Additional permission under GNU GPL version 3 section 7",
+                      "Permiso adicional según la sección 7", "Dahua NetSDK Libraries",
+                      "the English version prevails", "remain under Dahua's license"):
+            self.assertIn(frase, excepcion)
+        self.assertNotIn("Auditor", excepcion)
+
+    def test_licencia_abre_el_texto_o_la_web(self):
+        import shutil
+        import tempfile
+        _raiz, fuentes = self._textos_fuente()
         carpeta = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, carpeta, True)
         lic = os.path.join(carpeta, "licencias")
         os.makedirs(lic)
-        compilado = os.path.join(lic, vp.LICENCIA_ARCHIVO)
-        with open(compilado, "w") as f:
-            f.write("GPL")
         with mock.patch.object(netsd, "_carpeta_programa", return_value=carpeta), \
                 mock.patch.object(vp.VentanaPortable, "_abrir") as abrir, \
-                mock.patch.object(vp.webbrowser, "open") as web:
-            self.assertEqual(self.v.licencia(), compilado)        # programa compilado
-            abrir.assert_called_once_with(compilado)
-            os.remove(compilado)
-            abrir.reset_mock()
-            self.assertEqual(self.v.licencia(), fuente)           # desde el código fuente
-            abrir.assert_called_once_with(fuente)
+                mock.patch.object(vp.webbrowser, "open") as web, \
+                mock.patch.object(vp.messagebox, "showinfo") as aviso:
+            for cual, (nombre, _en_raiz) in vp._LICENCIAS.items():
+                compilado = os.path.join(lic, nombre)
+                with open(compilado, "w") as f:
+                    f.write("x")
+                abrir.reset_mock()
+                self.assertEqual(self.v.licencia(cual), compilado)    # programa compilado
+                abrir.assert_called_once_with(compilado)
+                os.remove(compilado)
+                abrir.reset_mock()
+                self.assertEqual(self.v.licencia(cual), fuentes[cual])  # código fuente
+                abrir.assert_called_once_with(fuentes[cual])
+            self.assertEqual(self.v.licencia(), fuentes["licencia"])   # por defecto, la GPL
             web.assert_not_called()
             abrir.reset_mock()
             with mock.patch.object(vp.os.path, "isfile", return_value=False):
                 self.assertEqual(self.v.licencia(), vp.LICENCIA_URL)   # ni uno ni otro
+                self.assertIsNone(self.v.licencia("excepcion"))        # no está en la web
             web.assert_called_once_with(vp.LICENCIA_URL)
+            aviso.assert_called_once()
             abrir.assert_not_called()
 
     def test_build_reparte_la_licencia_del_verificador(self):
         with open(os.path.join(os.path.dirname(vp.__file__), "build.bat"), encoding="utf-8") as f:
             build = f.read()
-        # Junto a TERCEROS.txt del verificador compilado, que es donde la busca licencia().
-        self.assertIn(f'\\verificador\\licencias\\{vp.LICENCIA_ARCHIVO}"', build)
+        # Junto a TERCEROS.txt del verificador compilado, que es donde las busca licencia().
+        for nombre in (vp.LICENCIA_ARCHIVO, vp.EXCEPCION_ARCHIVO):
+            self.assertIn(f'\\verificador\\licencias\\{nombre}"', build)
 
     def _huella(self, esperada, calculada="ab" * 32):
         marco = vp.tk.Frame(self.v)

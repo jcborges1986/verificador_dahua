@@ -1,0 +1,78 @@
+Verificador Dahua - Excepción de enlace para el NetSDK de Dahua
+Verificador Dahua - Linking exception for the Dahua NetSDK
+
+Copyright (C) 2026 Juan Borges
+
+Este archivo tiene una versión en español y otra en inglés. En caso de duda o
+diferencia entre ellas, vale la versión en inglés.
+
+This file has a Spanish and an English version. In case of doubt or difference
+between them, the English version prevails.
+
+==============================================================================
+ESPAÑOL
+==============================================================================
+
+El Verificador Dahua es software libre: puedes redistribuirlo y/o modificarlo bajo los
+términos de la Licencia Pública General de GNU, versión 3 (GPL-3.0), publicada
+por la Free Software Foundation (archivo LICENSE), con el siguiente permiso
+adicional.
+
+Permiso adicional según la sección 7 de la GPL de GNU, versión 3
+
+Si modificas este Programa, o cualquier obra cubierta, enlazándolo o
+combinándolo con las Bibliotecas del NetSDK de Dahua (o con una versión
+modificada de ellas), el titular de los derechos del Verificador Dahua te concede
+permiso adicional para transmitir la obra resultante. La Fuente Correspondiente
+de la forma no fuente de esa combinación no tiene que incluir el código fuente
+de las partes de las Bibliotecas del NetSDK de Dahua que se usen, pero sí el de
+la obra cubierta.
+
+«Bibliotecas del NetSDK de Dahua» son las bibliotecas que Dahua Technology
+Co., Ltd. distribuye como parte de su kit de desarrollo NetSDK y de sus
+dependencias en tiempo de ejecución, tal como Dahua las entrega: las bibliotecas
+dinámicas (por ejemplo dhnetsdk.dll, dhconfigsdk.dll, dhplay.dll, avnetsdk.dll,
+P2PDll.dll y las demás DLL del paquete NetSDK) y el paquete oficial de Python
+del NetSDK que las carga (NetSDK / NetClient).
+
+Las Bibliotecas del NetSDK de Dahua siguen bajo la licencia de Dahua: este
+permiso no las pone bajo la GPL ni da sobre ellas ningún derecho que Dahua no
+conceda. Quien las redistribuya debe cumplir también las condiciones de Dahua.
+
+Si modificas el Verificador Dahua, puedes extender este permiso adicional a tu versión,
+pero no estás obligado a hacerlo. Si no quieres, borra esta excepción de tu
+versión.
+
+==============================================================================
+ENGLISH
+==============================================================================
+
+Verificador Dahua is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3 (GPL-3.0), as published
+by the Free Software Foundation (file LICENSE), with the following additional
+permission.
+
+Additional permission under GNU GPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining it
+with the Dahua NetSDK Libraries (or a modified version of those libraries),
+containing parts covered by the terms of their own license, the licensor of
+Verificador Dahua grants you additional permission to convey the resulting work.
+Corresponding Source for a non-source form of such a combination shall not
+include the source code for the parts of the Dahua NetSDK Libraries used as
+well as that of the covered work.
+
+"Dahua NetSDK Libraries" means the libraries that Dahua Technology Co., Ltd.
+distributes as part of its NetSDK development kit and its runtime
+dependencies, as supplied by Dahua: the dynamic libraries (for example
+dhnetsdk.dll, dhconfigsdk.dll, dhplay.dll, avnetsdk.dll, P2PDll.dll and the
+other DLLs of the NetSDK package) and the official NetSDK Python package that
+loads them (NetSDK / NetClient).
+
+The Dahua NetSDK Libraries remain under Dahua's license: this permission does
+not place them under the GPL and grants no right over them that Dahua does not
+grant. Whoever redistributes them must also comply with Dahua's terms.
+
+If you modify Verificador Dahua, you may extend this additional permission to your
+version, but you are not obliged to do so. If you do not wish to do so, delete
+this exception statement from your version.
