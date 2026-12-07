@@ -124,17 +124,29 @@ bin\dh-fwd.exe                     (si lo pusiste en bin\)
 cve_dahua.json, licencias\, version.txt
 ```
 
-El programa es `verificador\VerificadorDahua.exe`. El lanzador de `bin\` va como
-`.bin` porque solo no sirve: es la pieza a la que `python tools\generar_portable.py` pega
-el portable para hacer el .exe de un solo archivo (si se abre un lanzador sin el
-portable dentro, avisa de que es el lanzador vacío y de cómo generar el portable).
+Y, al lado, **el portable en un solo archivo: `dist\VerificadorDahua.exe`** (con su
+huella `dist\VerificadorDahua.exe.sha256`), el que se copia al USB. Cada compilación lo
+reemplaza. Necesita el lanzador (`csc.exe`, .NET Framework 4); sin él, `build.bat` avisa
+y queda solo la carpeta.
+
+El programa en carpeta es `dist\VerificadorDahua\verificador\VerificadorDahua.exe`. El
+lanzador de `bin\` va como `.bin` porque solo no sirve: es la pieza a la que se pega el
+portable para hacer el .exe de un solo archivo (si se abre un lanzador sin el portable
+dentro, avisa de que es el lanzador vacío y de cómo generar el portable).
 
 Pasos: recorte de solo lectura y huellas internas (`tools/fuente_verificador.py`),
 PyInstaller, la carpeta `dll` solo con el NetSDK oficial y los runtimes de Microsoft
-(`tools/dll_verificador.py`) y los créditos y licencias de terceros
-(`tools/licencias_terceros.py`).
+(`tools/dll_verificador.py`), los créditos y licencias de terceros
+(`tools/licencias_terceros.py`) y el portable de un solo .exe
+(`python tools\generar_portable.py --exe dist\VerificadorDahua.exe`; cifra los informes
+si el verificador compilado sabe, salvo con `--sin-cifrar`).
 
-Después, para generar el portable (carpeta, .zip o un solo .exe):
+**Los datos de uso no se pierden al recompilar:** si `dist\VerificadorDahua` tiene
+`verificador\reportes`, `verificador\datos_pc`, `verificador\logs`, `reportes` o `logs`,
+`build.bat` los aparta en `dist\_datos_conservados\` y los devuelve a su sitio al final
+(si la compilación falla, en la siguiente). El portable nunca los lleva.
+
+Otros formatos del portable (carpeta o .zip), preguntando el destino:
 
 ```bat
 python tools\generar_portable.py

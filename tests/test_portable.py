@@ -722,6 +722,100 @@ class UnSoloExe(Base):
         self.assertIn("generar_portable.py", r.stderr.decode("ascii", "replace"))
 
 
+def _cargar_generar_portable():
+    import importlib.util
+    ruta = os.path.join(os.path.dirname(portable.__file__), "tools", "generar_portable.py")
+    spec = importlib.util.spec_from_file_location("generar_portable_cli", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class GenerarPortableExeSinPreguntar(Base):
+    """tools\\generar_portable.py --exe: el modo que usa build.bat (sin preguntar)."""
+    def setUp(self):
+        super().setUp()
+        self.gp = _cargar_generar_portable()
+        self.origen = os.path.join(self.dir, "dist", "VerificadorDahua")
+        for r in ("verificador/VerificadorDahua.exe", "verificador/_internal/a.pyd",
+                  "verificador/dll/x.dll", "bin/dh-fwd.exe", "cve_dahua.json",
+                  # datos de uso: nunca en el portable
+                  "verificador/reportes/cliente.csv", "verificador/datos_pc/config.json",
+                  "verificador/logs/v.log", "reportes/r.csv", "logs/l.log"):
+            escribir(os.path.join(self.origen, r))
+        with open(os.path.join(self.origen, "bin", portable.LANZADOR_BIN), "wb") as f:
+            f.write(b"MZ lanzador falso " * 50)
+        self.exe = os.path.join(self.dir, "dist", "VerificadorDahua.exe")
+        self.parche = mock.patch.object(portable, "ruta_manual_proyecto", return_value=None)
+        self.parche.start()
+        self.addCleanup(self.parche.stop)
+
+    def _ejecutar(self, *args):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", err):
+            codigo = self.gp.main(["--exe", self.exe, "--origen", self.origen, *args])
+        return codigo, err.getvalue()
+
+    def _portable_json(self):
+        inicio, largo = portable.leer_cola_exe(self.exe)
+        with open(self.exe, "rb") as f:
+            f.seek(inicio)
+            z = zipfile.ZipFile(io.BytesIO(f.read(largo)))
+        return z.namelist(), json.loads(z.read(netsd.ARCHIVO_PORTABLE))
+
+    def test_genera_y_reemplaza_el_anterior(self):
+        escribir(self.exe, "exe viejo")
+        escribir(self.exe + ".sha256", "huella vieja")
+        self.assertEqual(self._ejecutar(), (0, ""))
+        nombres, datos = self._portable_json()
+        self.assertIn("VerificadorDahua.exe", nombres)
+        for prohibido in ("reportes", "datos_pc", "logs"):
+            self.assertFalse(any(prohibido in n for n in nombres), prohibido)
+        self.assertFalse(datos["cifrar_informes"])   # el verificador no lleva la marca
+        with open(self.exe + ".sha256", encoding="ascii") as f:
+            self.assertEqual(f.read(), f"{portable.sha256_de(self.exe)} *VerificadorDahua.exe\n")
+
+    def test_cifra_solo_si_el_verificador_cifra(self):
+        escribir(os.path.join(self.origen, "verificador", portable.MARCA_CIFRA))
+        self.assertEqual(self._ejecutar()[0], 0)
+        self.assertTrue(self._portable_json()[1]["cifrar_informes"])
+        self.assertEqual(self._ejecutar("--sin-cifrar")[0], 0)
+        self.assertFalse(self._portable_json()[1]["cifrar_informes"])
+
+    def test_sin_lanzador_falla_con_codigo_1(self):
+        os.remove(os.path.join(self.origen, "bin", portable.LANZADOR_BIN))
+        with mock.patch.object(portable, "ruta_lanzador", return_value=None):
+            codigo, err = self._ejecutar()
+        self.assertEqual(codigo, 1)
+        self.assertIn("lanzador", err)
+        self.assertFalse(os.path.exists(self.exe))
+
+    def test_dentro_del_origen_falla(self):
+        self.exe = os.path.join(self.origen, "VerificadorDahua.exe")
+        codigo, err = self._ejecutar()
+        self.assertEqual(codigo, 1)
+        self.assertIn("[ERROR]", err)
+
+    def test_sin_argumentos_pregunta(self):
+        with mock.patch.object(portable, "opcion_generar_portable", return_value=True) as op:
+            self.assertEqual(self.gp.main([]), 0)
+        op.assert_called_once_with()
+
+    def test_build_bat_lo_genera(self):
+        with open(os.path.join(os.path.dirname(portable.__file__), "build.bat"),
+                  encoding="utf-8") as f:
+            bat = f.read()
+        self.assertIn('generar_portable.py --exe "%PORTABLE_EXE%"', bat)
+        self.assertIn('set "PORTABLE_EXE=dist\\VerificadorDahua.exe"', bat)
+        # los datos de uso se apartan antes de borrar la carpeta y se devuelven al final
+        self.assertLess(bat.index("robocopy \"%DESTINO%\\%%~D\" \"%CONSERVA%\\%%~D\" /E /MOVE"),
+                        bat.index('rmdir /S /Q "%DESTINO%"'))
+        for d in ("verificador\\reportes", "verificador\\datos_pc", "verificador\\logs"):
+            self.assertIn(d, bat)
+        # el portable se genera antes de devolverlos (nunca los lleva)
+        self.assertLess(bat.index("generar_portable.py --exe"), bat.rindex("call :restaurar_datos"))
+
+
 class DatosJuntoAlExe(Base):
     def test_reportes_logs_y_cve_junto_al_exe(self):
         programa, usb = os.path.join(self.dir, "temp"), os.path.join(self.dir, "USB")

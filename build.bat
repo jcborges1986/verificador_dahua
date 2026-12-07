@@ -12,7 +12,10 @@ REM    bin\lanzador_portable.bin   (pieza del portable en un solo .exe; con csc.
 REM                                  NO se abre: generar_portable.py le pega el portable)
 REM    bin\dh-fwd.exe              (si lo pusiste en bin\: ver terceros\dh-fwd\LEEME.md)
 REM    cve_dahua.json, licencias\, version.txt
-REM  Despues, el portable (carpeta, .zip o un solo .exe):  python tools\generar_portable.py
+REM  Y el portable en un solo archivo: dist\VerificadorDahua.exe (+ .sha256), para el USB
+REM  (con csc.exe; lo genera tools\generar_portable.py --exe).
+REM  Los reportes, datos_pc y logs que hubiera en dist\VerificadorDahua se conservan.
+REM  Otros formatos del portable (carpeta o .zip):  python tools\generar_portable.py
 REM ============================================================
 
 setlocal
@@ -20,7 +23,7 @@ cd /d "%~dp0"
 set "DESTINO=dist\VerificadorDahua"
 
 echo.
-echo [1/6] Preparando la compilacion...
+echo [1/7] Preparando la compilacion...
 REM Un tunel dh-fwd que quedo abierto bloquea dist\.
 taskkill /F /IM dh-fwd.exe >nul 2>&1
 tasklist /FI "IMAGENAME eq VerificadorDahua.exe" | find /I "VerificadorDahua.exe" >nul
@@ -37,11 +40,28 @@ if errorlevel 1 (
 )
 if exist build rmdir /S /Q build
 if exist dist_tmp_verif rmdir /S /Q dist_tmp_verif
+REM Los datos de uso (informes, configuracion de este PC y registros) NO se pierden: se
+REM apartan en %CONSERVA% y vuelven a su sitio al final (o en la proxima compilacion
+REM si esta falla). Si alguno no se puede apartar, no se borra nada.
+set "CONSERVA=dist\_datos_conservados"
+set "DATOS_USO="verificador\reportes" "verificador\datos_pc" "verificador\logs" "reportes" "logs""
+set "APARTADO_OK=1"
+for %%D in (%DATOS_USO%) do if exist "%DESTINO%\%%~D" (
+    echo [i] Apartando %DESTINO%\%%~D en %CONSERVA%\%%~D
+    robocopy "%DESTINO%\%%~D" "%CONSERVA%\%%~D" /E /MOVE /NFL /NDL /NJH /NJS /NP >nul
+    if errorlevel 8 set "APARTADO_OK="
+)
+if not defined APARTADO_OK (
+    echo [ERROR] No se pudieron apartar los datos de uso de %DESTINO% ^(reportes, datos_pc,
+    echo         logs^): no borro nada. Lo ya apartado esta en %CONSERVA%.
+    pause
+    exit /b 1
+)
 if exist "%DESTINO%" rmdir /S /Q "%DESTINO%"
 mkdir "%DESTINO%\bin"
 
 echo.
-echo [2/6] Lanzador del portable en un solo .exe (tools\lanzador_portable.cs)...
+echo [2/7] Lanzador del portable en un solo .exe (tools\lanzador_portable.cs)...
 REM Se compila con el csc.exe que trae Windows (.NET Framework 4). Sin el, el portable
 REM solo se puede hacer como carpeta o .zip.
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -61,7 +81,7 @@ if exist "%CSC%" (
 )
 
 echo.
-echo [3/6] Recorte de solo lectura y huellas internas (tools\fuente_verificador.py)...
+echo [3/7] Recorte de solo lectura y huellas internas (tools\fuente_verificador.py)...
 REM Deja en build\verificador_src el netsd.py y el movimiento_lateral.py RECORTADOS (sin
 REM nada que cambie equipos ni revise otros equipos de la red) y huellas_internas.py
 REM (huellas de la lista de CVE y de dh-fwd.exe que van dentro, y la clave publica para
@@ -70,12 +90,13 @@ set "VERIF_SRC=%~dp0build\verificador_src"
 python tools\fuente_verificador.py "%VERIF_SRC%"
 if errorlevel 1 (
     echo [ERROR] El recorte de solo lectura fallo ^(ver arriba^): no se compila.
+    call :restaurar_datos
     pause
     exit /b 1
 )
 
 echo.
-echo [4/6] Compilando VerificadorDahua.exe con PyInstaller...
+echo [4/7] Compilando VerificadorDahua.exe con PyInstaller...
 REM --exclude-module: modulos del Dahua Auditor que no existen en este repositorio; si
 REM alguno apareciera, que no entre en el .exe. --optimize 2 quita docstrings y asserts.
 set VERIF_DATOS=
@@ -84,6 +105,7 @@ if exist "%~dp0bin\dh-fwd.exe" set VERIF_DATOS=%VERIF_DATOS% --add-data "%~dp0bi
 pyinstaller --noconfirm --optimize 2 --onedir --console --name VerificadorDahua --add-data "%~dp0textos_en.json;." --hidden-import idioma --distpath dist_tmp_verif --workpath build\verificador --specpath build --paths "%~dp0terceros\dh_p2p" --hidden-import portable --hidden-import ventana_portable --hidden-import autor --hidden-import movimiento_lateral --hidden-import tunel_37777 --hidden-import helpers --hidden-import cryptography --hidden-import xmltodict --hidden-import tkinter --hidden-import statistics --hidden-import html --hidden-import urllib.parse --hidden-import avisos --hidden-import exportar_excel --hidden-import sello_tiempo --hidden-import netsd_tipos --hidden-import netsd_diagnostico_p2p --hidden-import equipos_comunes --hidden-import ubicacion --hidden-import registro_log --hidden-import maxminddb --hidden-import maxminddb.extension --exclude-module interfaz --exclude-module visor --exclude-module visor_mosaico --exclude-module visor_salud --exclude-module visor_directo --exclude-module visor_smd --exclude-module smd_indice --exclude-module movil --exclude-module movil_auditor --exclude-module ventana_movil --exclude-module visor_busqueda_objetos --exclude-module anpr_camara --exclude-module captura_manual --exclude-module clip_directo --exclude-module conteo --exclude-module salud_alarmas --exclude-module eventos_dahua --exclude-module ventana_avance --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --exclude-module vigilancia --paths "%~dp0." --hidden-import huellas_internas --hidden-import cifrado_informes %VERIF_DATOS% "%VERIF_SRC%\verificador.py"
 if errorlevel 1 (
     echo [ERROR] PyInstaller fallo: no se compilo el Verificador Dahua.
+    call :restaurar_datos
     pause
     exit /b 1
 )
@@ -94,7 +116,7 @@ REM Marca: este verificador cifra los informes (lleva la clave publica dentro).
 if exist "%VERIF_SRC%\cifra_informes.txt" copy /Y "%VERIF_SRC%\cifra_informes.txt" "%DESTINO%\verificador\" >nul
 
 echo.
-echo [5/6] DLL del NetSDK oficial y licencias...
+echo [5/7] DLL del NetSDK oficial y licencias...
 REM Su carpeta dll: SOLO las DLL del NetSDK oficial (paquete NetSDK de Python) y los
 REM runtimes de Microsoft. Este repositorio no trae ninguna DLL de Dahua.
 python tools\dll_verificador.py "dist\VerificadorDahua\verificador\dll"
@@ -109,7 +131,7 @@ copy /Y "docs\licencias\NetSDK-software-libre.txt" "%DESTINO%\licencias\NetSDK-s
 copy /Y "terceros\dh_p2p\LICENSE" "%DESTINO%\licencias\dh-p2p-LICENSE.txt" >nul
 
 echo.
-echo [6/6] Lista de CVE, dh-fwd.exe y version...
+echo [6/7] Lista de CVE, dh-fwd.exe y version...
 if exist "cve_dahua.json" (
     copy /Y "cve_dahua.json" "%DESTINO%\cve_dahua.json" >nul
 ) else (
@@ -137,16 +159,57 @@ if exist "%DESTINO%\bin\dh-fwd.exe" "%SIGNTOOL%" sign /sha1 %FIRMA_CERT% /fd SHA
 :fin_firma
 
 echo.
+echo [7/7] Portable de un solo archivo (dist\VerificadorDahua.exe)...
+REM Va FUERA de %DESTINO% (no puede ir dentro de lo que empaqueta) y se reemplaza el de
+REM la compilacion anterior. Se genera antes de devolver los datos de uso a su sitio:
+REM el portable nunca lleva reportes, datos_pc ni logs.
+set "PORTABLE_EXE=dist\VerificadorDahua.exe"
+set "PORTABLE_OK="
+if exist "%DESTINO%\bin\lanzador_portable.bin" (
+    python tools\generar_portable.py --exe "%PORTABLE_EXE%"
+    if errorlevel 1 (
+        echo [AVISO] No se pudo generar %PORTABLE_EXE% ^(ver arriba^).
+    ) else (
+        set "PORTABLE_OK=1"
+    )
+) else (
+    echo [AVISO] Sin el lanzador ^(csc.exe^) no hay portable de un solo .exe; queda la carpeta.
+    if exist "%PORTABLE_EXE%" del /F /Q "%PORTABLE_EXE%"
+    if exist "%PORTABLE_EXE%.sha256" del /F /Q "%PORTABLE_EXE%.sha256"
+)
+
+call :restaurar_datos
+
+echo.
 echo ============================================================
 echo  Listo: %cd%\%DESTINO%
 echo.
-echo  El programa a abrir es:
-echo    %cd%\%DESTINO%\verificador\VerificadorDahua.exe
+if defined PORTABLE_OK (
+    echo  Portable de un solo archivo: %PORTABLE_EXE% ^(copialo al USB^)
+    echo    ^(su huella SHA-256 al lado: %PORTABLE_EXE%.sha256^)
+) else (
+    echo  Portable de un solo archivo: NO generado ^(ver los avisos de arriba^)
+)
+echo  Programa en carpeta: %DESTINO%\verificador\VerificadorDahua.exe
 echo.
-echo  Para el portable (carpeta, .zip o un solo .exe para llevar en un USB):
-echo    python tools\generar_portable.py
-echo.
-echo  bin\lanzador_portable.bin NO es un programa: es la pieza que usa
-echo  generar_portable.py para el portable de un solo .exe.
+echo  Otros formatos del portable (carpeta o .zip): python tools\generar_portable.py
+echo  bin\lanzador_portable.bin NO es un programa: es la pieza del portable de un solo .exe.
 echo ============================================================
 endlocal
+exit /b 0
+
+:restaurar_datos
+REM Devuelve los datos de uso apartados al principio a su sitio en %DESTINO%.
+if not exist "%CONSERVA%" exit /b 0
+for %%D in (%DATOS_USO%) do if exist "%CONSERVA%\%%~D" (
+    robocopy "%CONSERVA%\%%~D" "%DESTINO%\%%~D" /E /MOVE /NFL /NDL /NJH /NJS /NP >nul
+    if errorlevel 8 echo [AVISO] No se pudo devolver %CONSERVA%\%%~D a %DESTINO%\%%~D: sigue en %CONSERVA%.
+)
+rd "%CONSERVA%\verificador" >nul 2>&1
+rd "%CONSERVA%" >nul 2>&1
+if exist "%CONSERVA%" (
+    echo [AVISO] Quedan datos en %CONSERVA%: revisalos y devuelvelos a mano.
+) else (
+    echo [i] Datos de uso ^(reportes, datos_pc, logs^) devueltos a su sitio.
+)
+exit /b 0
