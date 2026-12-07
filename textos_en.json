@@ -2871,5 +2871,9 @@
 "No se prueban otras nubes ni el túnel heredado, para no bloquear la cuenta de": "Other clouds and the legacy tunnel are not tried, to avoid locking the account of",
 "El equipo rechazó el usuario o la contraseña.": "The device rejected the user name or password.",
 "rechazó el usuario o la contraseña.": "rejected the user name or password.",
-"[-] El equipo rechazó el usuario o la contraseña (403 de la nube": "[-] The device rejected the user name or password (403 from cloud"
+"[-] El equipo rechazó el usuario o la contraseña (403 de la nube": "[-] The device rejected the user name or password (403 from cloud",
+"Licencia GPL-3.0 · Copyright (C) 2026 Juan Borges": "License GPL-3.0 · Copyright (C) 2026 Juan Borges",
+"Software libre: puedes redistribuirlo y modificarlo bajo la Licencia Pública General de GNU, versión 3. Se distribuye SIN NINGUNA GARANTÍA.": "Free software: you can redistribute it and modify it under the GNU General Public License, version 3. It comes WITHOUT ANY WARRANTY.",
+"📜 Texto de la licencia (GPL-3.0)": "📜 License text (GPL-3.0)",
+"Funciona gracias a Python, el NetSDK de Dahua, dh-p2p y dh-fwd (MIT) y otras librerías libres; cada una conserva su licencia.": "It works thanks to Python, Dahua's NetSDK, dh-p2p and dh-fwd (MIT) and other free libraries; each keeps its own license."
 }

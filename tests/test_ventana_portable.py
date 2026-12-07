@@ -388,6 +388,61 @@ class Ventana(unittest.TestCase):
         self.assertEqual(enlace.url, "https://ko-fi.com/juanborges86")
         v.destroy()
 
+    def test_acerca_de_muestra_la_licencia(self):
+        """Pedido 07/12/2026: «Acerca de» dice la licencia del verificador (GPL-3.0, con
+        su titular) y enlaza su texto; los de terceros siguen en «Créditos y licencias»."""
+        v = self.v.acerca_de()
+        etiquetas = [w for w in v.winfo_children()[0].winfo_children()
+                     if isinstance(w, vp.tk.Label)]
+        textos = [w.cget("text") for w in etiquetas]
+        self.assertIn("Licencia GPL-3.0 · Copyright (C) 2026 Juan Borges", textos)
+        self.assertTrue(any("SIN NINGUNA GARANTÍA" in t for t in textos))
+        self.assertTrue(any("dh-p2p y dh-fwd (MIT)" in t for t in textos))
+        enlace = [w for w in etiquetas if w.cget("text") == "📜 Texto de la licencia (GPL-3.0)"]
+        self.assertEqual(len(enlace), 1)
+        self.assertTrue(enlace[0].bind("<Button-1>"))
+        self.assertEqual(enlace[0].abrir, self.v.licencia)
+        v.destroy()
+
+    def test_licencia_abre_el_texto_o_la_web(self):
+        import shutil
+        import tempfile
+        # El titular es el de la cabecera de verificador.py y el texto, la GPL-3.0.
+        with open(os.path.join(os.path.dirname(vp.__file__), "verificador.py"),
+                  encoding="utf-8") as f:
+            self.assertIn(vp.COPYRIGHT, f.read())
+        with open(os.path.join(os.path.dirname(vp.__file__), "LICENSE"), encoding="utf-8") as f:
+            self.assertIn("GNU GENERAL PUBLIC LICENSE", f.read(400))
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        lic = os.path.join(carpeta, "licencias")
+        os.makedirs(lic)
+        compilado = os.path.join(lic, vp.LICENCIA_ARCHIVO)
+        with open(compilado, "w") as f:
+            f.write("GPL")
+        with mock.patch.object(netsd, "_carpeta_programa", return_value=carpeta), \
+                mock.patch.object(vp.VentanaPortable, "_abrir") as abrir, \
+                mock.patch.object(vp.webbrowser, "open") as web:
+            self.assertEqual(self.v.licencia(), compilado)        # programa compilado
+            abrir.assert_called_once_with(compilado)
+            os.remove(compilado)
+            abrir.reset_mock()
+            fuente = os.path.join(os.path.dirname(os.path.abspath(vp.__file__)), "LICENSE")
+            self.assertEqual(self.v.licencia(), fuente)           # desde el código fuente
+            abrir.assert_called_once_with(fuente)
+            web.assert_not_called()
+            abrir.reset_mock()
+            with mock.patch.object(vp.os.path, "isfile", return_value=False):
+                self.assertEqual(self.v.licencia(), vp.LICENCIA_URL)   # ni uno ni otro
+            web.assert_called_once_with(vp.LICENCIA_URL)
+            abrir.assert_not_called()
+
+    def test_build_reparte_la_licencia_del_verificador(self):
+        with open(os.path.join(os.path.dirname(vp.__file__), "build.bat"), encoding="utf-8") as f:
+            build = f.read()
+        self.assertIn(f'copy /Y "LICENSE" "dist\\VerificadorDahua\\verificador\\licencias\\'
+                      f'{vp.LICENCIA_ARCHIVO}"', build)
+
     def _huella(self, esperada, calculada="ab" * 32):
         marco = vp.tk.Frame(self.v)
         var, estado = self.v._huella_en(marco, ("C:/x/DahuaVerificador.exe", esperada),

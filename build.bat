@@ -124,11 +124,15 @@ if errorlevel 1 echo [AVISO] No se pudo armar la carpeta dll: instala el paquete
 REM Creditos y licencias de lo que lleva el verificador (TERCEROS.txt y cada licencia):
 REM las licencias MIT, BSD, Apache, MPL y PSF piden repartir su aviso con el programa.
 python tools\licencias_terceros.py "dist\VerificadorDahua\verificador\licencias"
+REM La licencia del propio verificador (GPL-3.0): la abre «Acerca de» desde aqui.
+copy /Y "LICENSE" "dist\VerificadorDahua\verificador\licencias\VerificadorDahua-LICENSE-GPL-3.0.txt" >nul
+if errorlevel 1 echo [AVISO] No se pudo copiar LICENSE a verificador\licencias.
 REM Avisos del software libre que llevan dentro las DLL del NetSDK de Dahua (OpenSSL, zlib,
 REM boost...): el NetSDK pide repartirlos con sus DLL.
 mkdir "%DESTINO%\licencias" >nul 2>&1
 copy /Y "docs\licencias\NetSDK-software-libre.txt" "%DESTINO%\licencias\NetSDK-software-libre.txt" >nul
 copy /Y "terceros\dh_p2p\LICENSE" "%DESTINO%\licencias\dh-p2p-LICENSE.txt" >nul
+copy /Y "LICENSE" "%DESTINO%\licencias\VerificadorDahua-LICENSE-GPL-3.0.txt" >nul
 
 echo.
 echo [6/7] Lista de CVE, dh-fwd.exe y version...

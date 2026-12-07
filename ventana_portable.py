@@ -30,6 +30,14 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import portable
 
 AZUL = "#1f3a5f"
+
+# Licencia del propio verificador (pedido 07/12/2026: que salga en «Acerca de»). El
+# titular y el año, los de la cabecera de verificador.py y el LICENSE del repositorio.
+# build.bat copia el LICENSE a licencias\ con este nombre, junto a TERCEROS.txt.
+COPYRIGHT = "Copyright (C) 2026 Juan Borges"
+LICENCIA = "GPL-3.0"
+LICENCIA_ARCHIVO = "VerificadorDahua-LICENSE-GPL-3.0.txt"
+LICENCIA_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 FONDO = "#f3f4f6"
 COLORES = {  # nivel: (fondo de la fila, texto, recuadro del resumen)
     portable.CRITICO: ("#fde2e1", "#8a1c1c", "Críticos"),
@@ -1126,18 +1134,41 @@ class VentanaPortable(tk.Tk):
             enlace.url = url   # las pruebas comprueban adónde lleva cada enlace
             enlace.bind("<Button-1>", lambda e, u=url: webbrowser.open(u))
         self._huella_en(cuerpo, portable.programa_a_verificar())
+        tk.Label(cuerpo, text=f"Licencia {LICENCIA} · {COPYRIGHT}", bg="white", fg="#333",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(12, 0))
+        tk.Label(cuerpo, text="Software libre: puedes redistribuirlo y modificarlo bajo la "
+                 "Licencia Pública General de GNU, versión 3. Se distribuye SIN NINGUNA "
+                 "GARANTÍA.", bg="white", fg="#666", font=("Segoe UI", 8), justify="left",
+                 wraplength=int(460 * self.escala)).pack(anchor="w")
+        licencia = tk.Label(cuerpo, text="📜 Texto de la licencia (GPL-3.0)", bg="white",
+                            fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "underline"))
+        licencia.pack(anchor="w")
+        licencia.abrir = self.licencia   # las pruebas comprueban qué abre
+        licencia.bind("<Button-1>", lambda e: licencia.abrir())
         creditos = tk.Label(cuerpo, text="📄 Créditos y licencias de terceros", bg="white",
                             fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 9, "underline"))
-        creditos.pack(anchor="w", pady=(12, 0))
+        creditos.pack(anchor="w", pady=(6, 0))
         creditos.bind("<Button-1>", lambda e: self.creditos())
-        tk.Label(cuerpo, text="Funciona gracias a Python, el NetSDK de Dahua, dh-p2p, dh-fwd y "
-                 "otras librerías libres; cada una conserva su licencia.", bg="white",
+        tk.Label(cuerpo, text="Funciona gracias a Python, el NetSDK de Dahua, dh-p2p y dh-fwd "
+                 "(MIT) y otras librerías libres; cada una conserva su licencia.", bg="white",
                  fg="#666", font=("Segoe UI", 8), justify="left",
                  wraplength=int(460 * self.escala)).pack(anchor="w")
         tk.Button(cuerpo, text="Cerrar", command=v.destroy, relief="flat", bg=AZUL,
                   fg="white", padx=14).pack(anchor="e", pady=(12, 0))
         v.bind("<Escape>", lambda e: v.destroy())
         return v
+
+    def licencia(self):
+        """Abre el texto de la licencia del verificador: licencias\\<LICENCIA_ARCHIVO>
+        (programa compilado), el LICENSE del código fuente o, si no está ninguno, la
+        página de la GPL-3.0. Devuelve lo que abrió."""
+        for ruta in (os.path.join(_ns()._carpeta_programa(), "licencias", LICENCIA_ARCHIVO),
+                     os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICENSE")):
+            if os.path.isfile(ruta):
+                self._abrir(ruta)
+                return ruta
+        webbrowser.open(LICENCIA_URL)
+        return LICENCIA_URL
 
     def creditos(self):
         """Abre licencias\\TERCEROS.txt (o la carpeta licencias si no está)."""
