@@ -883,11 +883,14 @@ class VentanaPortable(tk.Tk):
                                    f"No apareció ningún equipo Dahua en {red}.")
         self._trabajar(f"Revisando la red {red}…", tarea, listo)
 
-    def auditoria_completa(self, filas=None):
+    def auditoria_completa(self, filas=None, reintento=None):
         """Uno o varios equipos (pedido 26/11/2026: elegir varios de la tabla con
         Ctrl/Mayús + clic, o escribir varios separados por comas). Con varios, el
         mismo usuario y contraseña para todos, un informe por equipo y uno
-        consolidado, como el lote de la opción 11."""
+        consolidado, como el lote de la opción 11.
+
+        reintento=(equipo, usuario): el equipo rechazó la contraseña y se vuelve a
+        abrir el cuadro con esos datos y el foco en la contraseña."""
         if not self.netclient:
             messagebox.showinfo("Auditoría completa", "Hace falta el NetSDK (carpeta dll del "
                                 "portable) y no se pudo cargar.", parent=self)
@@ -897,7 +900,11 @@ class VentanaPortable(tk.Tk):
             filas = [filas]
         inicial = ", ".join(f.get("ip") or f.get("serial") or "" for f in filas or []
                             if f.get("ip") or f.get("serial"))
-        d = _DialogoAuditoria(self, inicial)
+        if reintento:
+            inicial, usuario_inicial = reintento
+        else:
+            usuario_inicial = "admin"
+        d = _DialogoAuditoria(self, inicial, usuario_inicial, foco_clave=bool(reintento))
         if not d.resultado:
             return
         texto, usuario, clave = d.resultado
@@ -960,6 +967,14 @@ class VentanaPortable(tk.Tk):
                 if messagebox.askyesno("Auditoría completa", f"{aviso} ¿Abrir la carpeta de "
                                        f"resultados?", parent=self):
                     self.abrir_resultados()
+            elif not varios and ns.es_motivo_credenciales(ns.ultimo_motivo_reporte()):
+                # Visto real 07/12/2026: con la contraseña mal escrita acababa en «No
+                # conectó». El equipo la rechazó: se vuelve a pedir, con el foco ahí.
+                self.lbl_pie.configure(text=f"{nombre} rechazó el usuario o la contraseña.")
+                messagebox.showwarning(
+                    "Contraseña rechazada", "El equipo rechazó el usuario o la contraseña.\n\n"
+                    "Revisa la contraseña y vuelve a intentarlo.", parent=self)
+                self.after(10, lambda: self.auditoria_completa(reintento=(texto, usuario)))
             else:
                 self.lbl_pie.configure(text=f"No se pudo auditar {nombre} (mira el registro).")
                 messagebox.showwarning("Auditoría completa", "No se pudo conectar o entrar al "
@@ -1256,8 +1271,10 @@ def objetivos_de_texto(texto):
 
 class _DialogoAuditoria(simpledialog.Dialog):
     """Equipo (serie o IP[:puerto]), usuario y contraseña para la auditoría completa."""
-    def __init__(self, padre, inicial=""):
+    def __init__(self, padre, inicial="", usuario="admin", foco_clave=False):
         self.inicial = inicial
+        self.usuario = usuario or "admin"
+        self.foco_clave = foco_clave
         self.resultado = None
         super().__init__(padre, "Auditoría completa con contraseña")
 
@@ -1274,13 +1291,13 @@ class _DialogoAuditoria(simpledialog.Dialog):
         for i, (texto, valor, oculto) in enumerate((
                 ("Número(s) de serie o IP[:puerto]\n(varios, separados por comas)",
                  self.inicial, False),
-                ("Usuario", "admin", False), ("Contraseña", "", True)), start=1):
+                ("Usuario", self.usuario, False), ("Contraseña", "", True)), start=1):
             tk.Label(m, text=texto, justify="left").grid(row=i, column=0, sticky="w", pady=3)
             var = tk.StringVar(value=valor)
             e = tk.Entry(m, textvariable=var, width=44, show="*" if oculto else "")
             e.grid(row=i, column=1, sticky="we", padx=(8, 0), pady=3)
             self.vars.append(var)
-            if i == (3 if self.inicial else 1):
+            if i == (3 if self.inicial or self.foco_clave else 1):
                 self._foco = e
         return self._foco
 

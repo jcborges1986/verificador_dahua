@@ -171,6 +171,56 @@ class Ventana(unittest.TestCase):
         self.assertEqual(vistas[0]["destinatario"], "JEFE DE SEGURIDAD")
         self.assertEqual(vistas[0]["cliente"], "AYUNTAMIENTO")
 
+    def test_contrasena_rechazada_vuelve_a_pedirla(self):
+        """Visto real 07/12/2026: con la contraseña mal escrita acababa en «No conectó».
+        Ahora avisa y vuelve a abrir el cuadro con el equipo y el usuario, y el foco en
+        la contraseña."""
+        self.v.netclient = True
+
+        def trabajar(_desc, tarea, al_terminar=None):
+            al_terminar(tarea())
+            return True
+
+        def auditar(*a, **k):
+            netsd._ULTIMO_MOTIVO_REPORTE["motivo"] = netsd.MOTIVO_CREDENCIALES
+            return False
+        dialogos = [mock.Mock(resultado=("ABC0000000TEST", "operador", "mala")),
+                    mock.Mock(resultado=None)]   # el usuario cancela el segundo
+        with mock.patch.object(vp, "_DialogoAuditoria", side_effect=dialogos) as dialogo, \
+                mock.patch.object(self.v, "_trabajar", side_effect=trabajar), \
+                mock.patch.object(self.v, "after", side_effect=lambda _ms, f: f()), \
+                mock.patch.object(vp.messagebox, "showwarning") as aviso, \
+                mock.patch.object(netsd, "empezar_tarea_informes"), \
+                mock.patch.object(netsd, "fallos_tarea_informes", return_value=[]), \
+                mock.patch.object(netsd, "_auditar_y_guardar_reporte", side_effect=auditar):
+            self.v.auditoria_completa()
+        self.assertEqual(dialogo.call_count, 2)
+        self.assertIn("rechazó el usuario o la contraseña", aviso.call_args[0][1])
+        _padre, inicial, usuario = dialogo.call_args[0]
+        self.assertEqual((inicial, usuario), ("ABC0000000TEST", "operador"))
+        self.assertTrue(dialogo.call_args[1]["foco_clave"])
+
+    def test_no_conecto_no_vuelve_a_pedir_la_contrasena(self):
+        self.v.netclient = True
+
+        def trabajar(_desc, tarea, al_terminar=None):
+            al_terminar(tarea())
+            return True
+
+        def auditar(*a, **k):
+            netsd._ULTIMO_MOTIVO_REPORTE["motivo"] = "No conectó"
+            return False
+        with mock.patch.object(vp, "_DialogoAuditoria",
+                               return_value=mock.Mock(resultado=("ABC0000000TEST", "admin", "x"))
+                               ) as dialogo, \
+                mock.patch.object(self.v, "_trabajar", side_effect=trabajar), \
+                mock.patch.object(vp.messagebox, "showwarning"), \
+                mock.patch.object(netsd, "empezar_tarea_informes"), \
+                mock.patch.object(netsd, "fallos_tarea_informes", return_value=[]), \
+                mock.patch.object(netsd, "_auditar_y_guardar_reporte", side_effect=auditar):
+            self.v.auditoria_completa()
+        self.assertEqual(dialogo.call_count, 1)
+
     def test_arma_y_muestra_filas(self):
         self.assertEqual(self.v.var_red.get(), "192.168.1.0/24")
         filas = [red(ip="192.168.1.30", p2pwn="no vulnerable"),

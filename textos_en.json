@@ -2865,5 +2865,11 @@
 "🔐 Auditoría completa de este equipo": "🔐 Full audit of this device",
 "🔐 Auditoría completa de los": "🔐 Full audit of the",
 "🔔 Avisos…": "🔔 Alerts…",
-"🛡 Verificador Dahua": "🛡 Dahua Verifier"
+"🛡 Verificador Dahua": "🛡 Dahua Verifier",
+"El equipo rechazó el usuario o la contraseña (403 de la nube": "The device rejected the user name or password (403 from cloud",
+"Revisa la contraseña y vuelve a intentarlo.": "Check the password and try again.",
+"No se prueban otras nubes ni el túnel heredado, para no bloquear la cuenta de": "Other clouds and the legacy tunnel are not tried, to avoid locking the account of",
+"El equipo rechazó el usuario o la contraseña.": "The device rejected the user name or password.",
+"rechazó el usuario o la contraseña.": "rejected the user name or password.",
+"[-] El equipo rechazó el usuario o la contraseña (403 de la nube": "[-] The device rejected the user name or password (403 from cloud"
 }

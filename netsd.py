@@ -15434,6 +15434,37 @@ def _lanzar_dhfwd(exe, serial, usuario, password, puerto_local, perfil, log_path
 _CANAL_SIN_AUTH = set()
 
 
+# Motivo que devuelve conectar_p2p_por_tunel cuando el equipo rechaza el usuario o la
+# contraseña: quien llama lo distingue de «No conectó» (ver es_motivo_credenciales) y
+# puede volver a pedir la contraseña en vez de terminar sin más.
+MOTIVO_CREDENCIALES = "Contraseña rechazada"
+
+
+def es_motivo_credenciales(motivo):
+    """¿El motivo de un fallo de conexión es usuario/contraseña rechazados?"""
+    return str(motivo or "").strip().lower().startswith(MOTIVO_CREDENCIALES.lower())
+
+
+def es_error_credenciales_dhfwd(mensaje):
+    """¿El texto de dh-fwd es el rechazo de credenciales del equipo?
+
+    Visto real 07/12/2026 (contraseña mal escrita, nube easy4ip): «Tunnel failed: device
+    authentication failed: check credentials or salt (code=403 Forbidden)». Antes no se
+    reconocía y se seguía con Dolink, el túnel heredado directo/relay y el login antiguo:
+    casi un minuto para acabar en «No conectó».
+
+    Solo da True con la mención de autenticación/credenciales Y el 403/Forbidden. Los
+    fallos de red (timeouts, «Info field absent», randsalt, 404/not found, connection
+    refused, offline...) y un 403 a secas no cuentan: ahí sí vale probar la otra nube."""
+    low = str(mensaje or "").lower()
+    if not low:
+        return False
+    menciona_auth = ("device authentication failed" in low
+                     or "check credentials" in low)
+    es_403 = re.search(r"\b403\b", low) is not None or "forbidden" in low
+    return menciona_auth and es_403
+
+
 def _intentar_dhfwd_una_vez(sdk_manager, exe, serial, usuario, password, perfil, espera_max,
                             puerto_remoto=37777, reintentar_si_relay=True, tcp_relay=False,
                             sin_auth=False):
@@ -15474,12 +15505,20 @@ def _intentar_dhfwd_una_vez(sdk_manager, exe, serial, usuario, password, perfil,
         if "listening on" in low:
             listo = True
             break
-        if any(p in low for p in patrones_cred):
+        if any(p in low for p in patrones_cred) or es_error_credenciales_dhfwd(low):
             es_cred = True
             break
         if proc.poll() is not None:
             break
         time.sleep(0.5)
+
+    if not listo and not es_cred:
+        # dh-fwd pudo escribir el 403 y salir justo entre la lectura y el poll().
+        try:
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                es_cred = es_error_credenciales_dhfwd(f.read())
+        except OSError:
+            pass
 
     if not listo:
         _matar(proc)
@@ -16586,10 +16625,14 @@ def conectar_p2p_por_tunel(sdk_manager, serial, usuario, password, espera_max=45
                 _registrar_login(serial, ok=True)
                 return res, None
             if estado == "cred":
-                print(f"[-] El equipo {serial} rechazó el usuario/contraseña, así que no se "
-                      f"reintenta (para no bloquear la cuenta). Verificá las credenciales.")
+                # Ni la otra nube, ni el túnel heredado, ni el login por TCP: con la
+                # contraseña mala todos fallan igual y solo gastan tiempo e intentos.
+                print(f"[-] El equipo rechazó el usuario o la contraseña (403 de la nube "
+                      f"{nube}). Revisa la contraseña y vuelve a intentarlo.")
+                print(f"    No se prueban otras nubes ni el túnel heredado, para no bloquear "
+                      f"la cuenta de {serial}.")
                 _registrar_login(serial, ok=False)
-                return None, "Contraseña rechazada"
+                return None, MOTIVO_CREDENCIALES
             if "túnel abierto pero el login" in str(res or ""):
                 res_web = _auditar_por_tunel_web(
                     exe, serial, usuario, password, perfil,
@@ -16655,7 +16698,7 @@ def _conectar_p2p_tunel_python(sdk_manager, serial, usuario, password, espera_ma
                       f"reintenta (para no gastar intentos ni bloquear la cuenta).")
                 print(f"    Verificá las credenciales de ese equipo.")
                 _registrar_login(serial, ok=False)
-                return None, "Contraseña rechazada"
+                return None, MOTIVO_CREDENCIALES
             # "fail": pausa para que el equipo libere el canal y se reintenta.
             time.sleep(3)
 
@@ -16884,10 +16927,21 @@ def _nombre_objetivo(objetivo):
     return destino if tipo == "serie" else f"{destino}:{puerto}"
 
 
+# Por qué falló el último _auditar_y_guardar_reporte (None si hubo informe): la ventana
+# del verificador lo mira para volver a pedir la contraseña si el equipo la rechazó.
+_ULTIMO_MOTIVO_REPORTE = {"motivo": None}
+
+
+def ultimo_motivo_reporte():
+    """Motivo del último reporte que no se generó (None si se generó)."""
+    return _ULTIMO_MOTIVO_REPORTE["motivo"]
+
+
 def _auditar_y_guardar_reporte(sdk_manager, objetivo, usuario, password, modo_seguridad,
                                salida=None, imagenes=True, portada=None):
     """Reporte rápido de un equipo: lo audita y guarda <equipo>_fecha.csv/.docx
     en 'salida'. Devuelve True si hubo informe."""
+    _ULTIMO_MOTIVO_REPORTE["motivo"] = None
     fila_excel = _DATOS_FILA_EXCEL.get(objetivo) or {}
     usuario = fila_excel.get("usuario") or usuario or "admin"
     password = fila_excel.get("password") or password
@@ -16895,8 +16949,9 @@ def _auditar_y_guardar_reporte(sdk_manager, objetivo, usuario, password, modo_se
         portada = dict(portada or {}, cliente=fila_excel["cliente"])
     if fila_excel.get("sitio"):
         portada = dict(portada or {}, sitio=fila_excel["sitio"])
-    res, _motivo = _auditar_objetivo_rapido(sdk_manager, objetivo, usuario, password,
-                                            modo_seguridad, imagenes)
+    res, motivo = _auditar_objetivo_rapido(sdk_manager, objetivo, usuario, password,
+                                           modo_seguridad, imagenes)
+    _ULTIMO_MOTIVO_REPORTE["motivo"] = None if res else motivo
     if not res:
         return False
     resumen = None
