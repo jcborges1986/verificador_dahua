@@ -407,11 +407,18 @@ class Ventana(unittest.TestCase):
     def test_licencia_abre_el_texto_o_la_web(self):
         import shutil
         import tempfile
-        # El titular es el de la cabecera de verificador.py y el texto, la GPL-3.0.
-        with open(os.path.join(os.path.dirname(vp.__file__), "verificador.py"),
-                  encoding="utf-8") as f:
-            self.assertIn(vp.COPYRIGHT, f.read())
-        with open(os.path.join(os.path.dirname(vp.__file__), "LICENSE"), encoding="utf-8") as f:
+        raiz = os.path.dirname(os.path.abspath(vp.__file__))
+        # El titular es el de la cabecera de verificador.py (en el repositorio del
+        # verificador; la copia del Auditor no la lleva) y el texto, la GPL-3.0: LICENSE
+        # en el repositorio del verificador, docs/licencias/ en el del Auditor.
+        with open(os.path.join(raiz, "verificador.py"), encoding="utf-8") as f:
+            cabecera = f.read()
+        if "Copyright" in cabecera:
+            self.assertIn(vp.COPYRIGHT, cabecera)
+        fuente = [r for r in (os.path.join(raiz, "LICENSE"),
+                              os.path.join(raiz, "docs", "licencias", vp.LICENCIA_ARCHIVO))
+                  if os.path.isfile(r)][0]
+        with open(fuente, encoding="utf-8") as f:
             self.assertIn("GNU GENERAL PUBLIC LICENSE", f.read(400))
         carpeta = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, carpeta, True)
@@ -427,7 +434,6 @@ class Ventana(unittest.TestCase):
             abrir.assert_called_once_with(compilado)
             os.remove(compilado)
             abrir.reset_mock()
-            fuente = os.path.join(os.path.dirname(os.path.abspath(vp.__file__)), "LICENSE")
             self.assertEqual(self.v.licencia(), fuente)           # desde el código fuente
             abrir.assert_called_once_with(fuente)
             web.assert_not_called()
@@ -440,8 +446,8 @@ class Ventana(unittest.TestCase):
     def test_build_reparte_la_licencia_del_verificador(self):
         with open(os.path.join(os.path.dirname(vp.__file__), "build.bat"), encoding="utf-8") as f:
             build = f.read()
-        self.assertIn(f'copy /Y "LICENSE" "dist\\VerificadorDahua\\verificador\\licencias\\'
-                      f'{vp.LICENCIA_ARCHIVO}"', build)
+        # Junto a TERCEROS.txt del verificador compilado, que es donde la busca licencia().
+        self.assertIn(f'\\verificador\\licencias\\{vp.LICENCIA_ARCHIVO}"', build)
 
     def _huella(self, esperada, calculada="ab" * 32):
         marco = vp.tk.Frame(self.v)

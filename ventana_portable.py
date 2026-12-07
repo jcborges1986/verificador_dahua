@@ -1160,10 +1160,13 @@ class VentanaPortable(tk.Tk):
 
     def licencia(self):
         """Abre el texto de la licencia del verificador: licencias\\<LICENCIA_ARCHIVO>
-        (programa compilado), el LICENSE del código fuente o, si no está ninguno, la
-        página de la GPL-3.0. Devuelve lo que abrió."""
+        (programa compilado), el del código fuente (LICENSE en el repositorio del
+        verificador, docs\\licencias\\<LICENCIA_ARCHIVO> en el del Auditor) o, si no está
+        ninguno, la página de la GPL-3.0. Devuelve lo que abrió."""
+        fuente = os.path.dirname(os.path.abspath(__file__))
         for ruta in (os.path.join(_ns()._carpeta_programa(), "licencias", LICENCIA_ARCHIVO),
-                     os.path.join(os.path.dirname(os.path.abspath(__file__)), "LICENSE")):
+                     os.path.join(fuente, "LICENSE"),
+                     os.path.join(fuente, "docs", "licencias", LICENCIA_ARCHIVO)):
             if os.path.isfile(ruta):
                 self._abrir(ruta)
                 return ruta
