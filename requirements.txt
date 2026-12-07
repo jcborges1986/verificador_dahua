@@ -1,0 +1,18 @@
+# Paquetes de Python del Verificador Dahua. Además hace falta el NetSDK oficial de Dahua
+# para Python (NetSDK-...-py3-none-win_amd64.whl), que no está en PyPI: ver README.
+requests
+python-docx
+openpyxl
+psutil
+cryptography
+xmltodict
+Pillow
+pypdf
+# PDF de los informes (trae fonttools).
+fpdf2
+segno
+# Ubicación aproximada por IP con la base local DB-IP City Lite (.mmdb).
+maxminddb
+# Solo para compilar el .exe (build.bat) y para las pruebas.
+pyinstaller
+pytest

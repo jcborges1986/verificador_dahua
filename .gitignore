@@ -1,0 +1,49 @@
+# Compilación
+build/
+dist/
+dist_tmp_verif/
+__pycache__/
+*.pyc
+*.spec
+.pytest_cache/
+
+# Binarios de terceros: no se versionan (ver terceros/dh-fwd/LEEME.md y README)
+bin/
+dll/
+*.dll
+*.exe
+*.whl
+
+# Claves de los informes cifrados (pública, privada y de recuperación): nunca en el repo
+clave_*_informes.*
+*.pem
+*.pub
+*.key
+*.pfx
+*.p12
+*.cer
+*.crt
+
+# Datos de clientes y resultados de verificaciones
+reportes/
+logs/
+datos_pc/
+tmp/
+*.log
+*.csv
+*.xlsx
+*.docx
+*.dhcif
+portable.json
+historial_*.json
+
+# Manual en PDF (se genera aparte)
+docs/*.pdf
+
+# Entornos y editores
+.venv/
+venv/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,210 @@
+# Verificador Dahua
+
+Herramienta para **comprobar, sin cambiar nada**, si cámaras, DVR, XVR y NVR Dahua
+tienen vulnerabilidades conocidas o configuraciones peligrosas. Pensada para llevarla en
+un USB a casa del cliente: se abre con doble clic, no se instala y no deja datos en su PC.
+
+> **Solo mira.** El verificador no tiene código para cambiar contraseñas, cuentas, hora,
+> firmware ni configuración de los equipos, ni para revisar otros equipos de la red: esas
+> funciones no existen en este repositorio y, al compilar, `tools/fuente_verificador.py`
+> vuelve a comprobarlo y para la compilación si aparece alguna orden que escriba en un
+> equipo.
+
+> **Úsalo solo en equipos que te pertenezcan o con autorización expresa de su dueño.**
+> Para revisar una red local el programa pide escribir `AUTORIZO` y deja anotado quién,
+> para qué cliente y cuándo.
+
+---
+
+## Qué hace
+
+1. **Por número de serie** (nubes P2P de Dahua): si el equipo está en línea, si acepta el
+   túnel P2P sin contraseña, si da video sin clave y si tiene Telnet abierto.
+2. **Equipos de esta red local** (búsqueda por broadcast y, si quieres, por la web de
+   todo el segmento): modelo, firmware, vulnerabilidades (CVE) que le afectan por modelo y
+   versión, si está sin inicializar y, por su serie, si tiene P2P sin contraseña.
+3. **Auditoría completa con usuario y contraseña** (por serie, IP o una lista en Excel):
+   lo mismo que el informe del Dahua Auditor, pero sin ofrecer correcciones.
+4. **Actualizar la lista de vulnerabilidades** (`cve_dahua.json`) desde NVD (NIST) y el
+   catálogo KEV de CISA.
+
+Además:
+
+- **Informes cifrados** (opcional): al cerrar, todo lo generado en `reportes\` se mete en
+  un `.dhcif` cifrado con tu clave pública. En el USB solo va la pública: si se pierde,
+  nadie puede leer los informes. Se abren en tu PC con la clave privada o con una hoja de
+  recuperación en papel.
+- **Portable en un solo .exe**: un lanzador (`tools/lanzador_portable.cs`) lleva el
+  verificador comprimido dentro, lo descomprime en una carpeta temporal, lo ejecuta y la
+  borra al cerrar. Los resultados quedan junto al .exe.
+- **Carga de DLL endurecida**: las DLL solo se buscan en la carpeta del programa y en
+  System32, nunca en el directorio actual ni en el PATH.
+- **Lista de CVE y `dh-fwd.exe` de confianza**: el .exe lleva dentro sus huellas SHA-256 y
+  solo usa versiones de fuera (del USB) si coinciden.
+- Interfaz en **español e inglés**.
+
+## Requisitos
+
+- **Windows de 64 bits** (el NetSDK de Dahua solo existe para Windows).
+- **Python 3.12 o posterior** de [python.org](https://www.python.org) (para ejecutar desde
+  el código o compilar; el .exe compilado no necesita Python).
+- Los paquetes de `requirements.txt`.
+- El **NetSDK oficial de Dahua para Python** (`NetSDK-...-py3-none-win_amd64.whl`, del
+  paquete de desarrolladores de Dahua). No está en PyPI y **no se incluye en este
+  repositorio**: descárgalo de la web de Dahua e instálalo con
+  `pip install NetSDK-...-py3-none-win_amd64.whl`. Sus DLL las copia `build.bat`.
+- **`bin\dh-fwd.exe`** (opcional, para el túnel P2P por número de serie). No se incluye:
+  ver [terceros/dh-fwd/LEEME.md](terceros/dh-fwd/LEEME.md).
+- **.NET Framework 4** (viene con Windows) para compilar el lanzador del portable de un
+  solo .exe.
+
+## Instalación
+
+```bat
+git clone <url de este repositorio> "verificador dahua"
+cd "verificador dahua"
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+pip install ruta\a\NetSDK-...-py3-none-win_amd64.whl
+```
+
+## Uso
+
+Desde el código fuente:
+
+```bat
+python verificador.py             :: la ventana
+python verificador.py --consola   :: el menú de texto
+```
+
+Compilado (ver abajo): doble clic en `dist\VerificadorDahua\verificador\VerificadorDahua.exe`
+o en el portable de un solo .exe que generes.
+
+Los resultados se guardan en `reportes\` junto al programa (o junto al .exe del portable).
+
+### Informes cifrados
+
+Una sola vez, en tu PC:
+
+```bat
+python cifrado_informes.py generar                :: par de claves (la privada con contraseña)
+python cifrado_informes.py generar-recuperacion   :: hoja de recuperación en papel (recomendado)
+```
+
+Las claves se guardan en `%LOCALAPPDATA%\DahuaAuditor\` (nunca en el repositorio). Vuelve
+a compilar con `build.bat` para que el verificador lleve la clave pública dentro. Para
+abrir los informes:
+
+```bat
+python cifrado_informes.py abrir <archivo.dhcif o carpeta> [destino]
+python cifrado_informes.py abrir-recuperacion <archivo.dhcif o carpeta> [destino]
+```
+
+### Lista de vulnerabilidades
+
+`cve_dahua.json` viene con el repositorio. Para ponerla al día:
+
+```bat
+python tools\actualizar_cve.py
+```
+
+## Compilar
+
+```bat
+build.bat
+```
+
+Deja en `dist\VerificadorDahua\`:
+
+```
+verificador\VerificadorDahua.exe   (+ _internal, dll del NetSDK y licencias)
+bin\lanzador_portable.exe          (para el portable de un solo .exe)
+bin\dh-fwd.exe                     (si lo pusiste en bin\)
+cve_dahua.json, licencias\, version.txt
+```
+
+Pasos: recorte de solo lectura y huellas internas (`tools/fuente_verificador.py`),
+PyInstaller, la carpeta `dll` solo con el NetSDK oficial y los runtimes de Microsoft
+(`tools/dll_verificador.py`) y los créditos y licencias de terceros
+(`tools/licencias_terceros.py`).
+
+Después, para generar el portable (carpeta, .zip o un solo .exe):
+
+```bat
+python tools\generar_portable.py
+```
+
+**Firma digital (opcional):** con un certificado de firma de código instalado, pon su
+huella en `FIRMA_CERT` antes de compilar (`set FIRMA_CERT=0123...`). Hace falta
+`signtool.exe` (Windows SDK).
+
+## Pruebas
+
+```bat
+python -m pytest tests
+```
+
+Las que necesitan el NetSDK, una pantalla o Windows se saltan solas si no están.
+GitHub Actions las pasa en cada cambio (`.github/workflows/pruebas.yml`).
+
+## Estructura
+
+```
+verificador.py            el programa (arranque)
+netsd.py                  motor: conexión con los equipos, comprobaciones e informes
+netsd_tipos.py, netsd_diagnostico_p2p.py   partes del motor
+portable.py               menú de texto, verificación por serie y de la red, portable
+ventana_portable.py       la ventana
+movimiento_lateral.py     lo que se ve desde el grabador, solo con lo ya leído
+cifrado_informes.py       informes cifrados (.dhcif)
+idioma.py, textos_en.json español / inglés
+cve_dahua.json            vulnerabilidades conocidas (NVD y CISA KEV)
+tools\                    compilación, lanzador del portable, licencias
+terceros\dh_p2p\          protocolo P2P de Dahua (dh-p2p, MIT)
+terceros\dh-fwd\          cómo compilar dh-fwd.exe (no incluido)
+tests\                    pruebas
+```
+
+## Qué no incluye este repositorio
+
+- **Ninguna DLL ni librería de Dahua** (NetSDK): son software propietario de Dahua y no
+  se redistribuyen aquí. Cada uno instala el paquete oficial.
+- **`dh-fwd.exe`**: se compila desde su código.
+- **Claves, certificados, informes, registros ni datos de clientes**: están en
+  `.gitignore`. Los números de serie e IP que aparecen en el código y en las pruebas son
+  de ejemplo.
+
+## Relación con el Dahua Auditor
+
+Este verificador nació como el «portable de verificación» (opción 24) del Dahua Auditor,
+la herramienta completa del mismo autor, que sí puede corregir configuraciones. Aquí está
+solo la parte que mira: algunos textos aún dicen «Usa el Auditor» para lo que no hace.
+
+## Licencia
+
+Pendiente de elegir.
+
+## Créditos
+
+Autor: **Juan Borges** — idea, diseño y pruebas con equipos reales. Código escrito con
+ayuda de Claude (Anthropic).
+
+- ¿Te es útil? Si quieres colaborar: [ko-fi.com/juanborges86](https://ko-fi.com/juanborges86)
+
+Se apoya en el trabajo de otros:
+
+- [khoanguyen-3fc/dh-p2p](https://github.com/khoanguyen-3fc/dh-p2p) — protocolo P2P de
+  Dahua (MIT, © 2023 khoanguyen-3fc); copia adaptada en `terceros/dh_p2p/`.
+- [undervolter/dh-fwd](https://github.com/undervolter/dh-fwd) — túnel P2P, ejecutado como
+  programa aparte.
+- NVD (NIST) y el catálogo KEV de CISA — vulnerabilidades. *This product uses data from
+  the NVD API but is not endorsed or certified by the NVD.*
+- DB-IP IP to City Lite (CC BY 4.0) — ubicación aproximada de IP, en base local.
+  IP Geolocation by DB-IP (https://db-ip.com).
+- Bibliotecas de Python: requests, python-docx, openpyxl, psutil, cryptography,
+  xmltodict, Pillow, pypdf, fpdf2, segno, maxminddb y PyInstaller, cada una con su
+  licencia (`tools/licencias_terceros.py` las reparte con el programa compilado).
+
+Dahua, DMSS, SmartPSS y Easy4ip son marcas de Zhejiang Dahua Technology Co., Ltd. Este
+proyecto no está hecho ni respaldado por Dahua.

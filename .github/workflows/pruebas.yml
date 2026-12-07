@@ -1,0 +1,26 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    # El verificador es solo para Windows (NetSDK de Dahua, DLL, tkinter de python.org).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Pruebas
+        # Sin el NetSDK oficial de Dahua (no está en PyPI) las pruebas que lo necesitan
+        # se saltan solas.
+        run: python -m pytest tests -q
