@@ -59,6 +59,74 @@ class Armar(unittest.TestCase):
         self.assertIn("msvcp140.dll", faltan)
         self.assertTrue(avisos)
 
+    def test_lo_que_falta_sale_de_extra(self):
+        """El paquete instalado no trae las DLL de soporte P2P: se toman de sdk_extra y
+        se dice de dónde. Lo que sí trae el paquete no se cambia por lo de extra."""
+        p2p = ("P2PDll.dll", "p35114_sdk.dll", "dslalien.dll", "SIPClient.dll", "public.pem")
+        for n in p2p:
+            os.remove(os.path.join(self.sdk, n))
+        extra = os.path.join(self.dir, "repo", "sdk_extra")
+        for n in p2p + ("dhnetsdk.dll", "avnetsdk.dll"):
+            escribir(os.path.join(extra, n), "extra " + n)
+        avisos = []
+        faltan = dv.armar(self.sdk, self.destino, [self.runtimes], avisar=avisos.append,
+                          extras=[extra])
+        self.assertEqual(faltan, [])
+        for n in p2p:
+            with open(os.path.join(self.destino, n), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "extra " + n)
+        for ruta in (os.path.join("netclient", "dhnetsdk.dll"), "avnetsdk.dll"):
+            with open(os.path.join(self.destino, ruta), encoding="utf-8") as f:
+                self.assertEqual(f.read(), os.path.basename(ruta))   # la del paquete
+        texto = "\n".join(avisos)
+        for n in p2p:
+            self.assertIn(n, texto)
+        self.assertIn(extra, texto)
+        self.assertNotIn("avnetsdk", texto)
+
+    def test_extra_en_orden_y_obligatorias(self):
+        """La primera carpeta extra que la tenga gana; y una imprescindible que falta en el
+        paquete también puede salir de extra (se avisa)."""
+        os.remove(os.path.join(self.sdk, "P2PDll.dll"))
+        os.remove(os.path.join(self.sdk, "Infra.dll"))
+        uno, dos = os.path.join(self.dir, "uno"), os.path.join(self.dir, "dos")
+        escribir(os.path.join(dos, "P2PDll.dll"), "dos")
+        escribir(os.path.join(uno, "P2PDll.dll"), "uno")
+        escribir(os.path.join(dos, "Infra.dll"), "dos")
+        avisos = []
+        dv.armar(self.sdk, self.destino, [self.runtimes], avisar=avisos.append,
+                 extras=[uno, dos])
+        with open(os.path.join(self.destino, "P2PDll.dll"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "uno")
+        with open(os.path.join(self.destino, "netclient", "Infra.dll"),
+                  encoding="utf-8") as f:
+            self.assertEqual(f.read(), "dos")
+        self.assertIn(os.path.join("netclient", "Infra.dll"), "\n".join(avisos))
+        # sin extra, sigue fallando como antes
+        with self.assertRaises(ValueError):
+            dv.armar(self.sdk, self.destino, [self.runtimes], avisar=lambda *_: None)
+
+    def test_sin_extra_no_avisa_de_extra(self):
+        avisos = []
+        dv.armar(self.sdk, self.destino, [self.runtimes], avisar=avisos.append,
+                 extras=[os.path.join(self.dir, "vacia")])
+        self.assertEqual(avisos, [])
+
+    def test_carpetas_extra(self):
+        repo = os.path.join(self.dir, "repo")
+        self.assertEqual(dv.carpetas_extra(repo, {}), [])     # no existe: nada
+        os.makedirs(os.path.join(repo, "sdk_extra"))
+        otra = os.path.join(self.dir, "otra")
+        os.makedirs(otra)
+        self.assertEqual(dv.carpetas_extra(repo, {"DAHUA_SDK_EXTRA": otra}),
+                         [os.path.join(repo, "sdk_extra"), otra])
+        self.assertEqual(dv.carpetas_extra(repo, {"DAHUA_SDK_EXTRA": otra + "_no"}),
+                         [os.path.join(repo, "sdk_extra")])
+
+    def test_sdk_extra_no_se_versiona(self):
+        with open(os.path.join(RAIZ, ".gitignore"), encoding="utf-8") as f:
+            self.assertIn("sdk_extra/", f.read().split())
+
     def test_paquete_instalado(self):
         """El NetSDK oficial instalado en este PC tiene las DLL imprescindibles. Las
         demás (RAIZ) son opcionales, como en armar(): cambian según la versión del SDK

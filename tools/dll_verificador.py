@@ -16,6 +16,10 @@ Qué va:
   play, RenderEngine, Infra, ImageAlg, libeay32/ssleay32 y los certificados del SDK;
 - msvcp140, vcruntime140 y vcruntime140_1 (Visual C++ 2015-2022, redistribuibles de
   Microsoft): los piden SIPClient, dslalien y p35114_sdk.
+
+Lo que el paquete instalado no trae (algunas versiones del .whl no llevan las DLL de
+soporte P2P ni los certificados) se toma, solo si falta, de sdk_extra\\ del repo (no se
+versiona) o de la carpeta de la variable DAHUA_SDK_EXTRA, y se dice de dónde salió.
 """
 import os
 import shutil
@@ -49,23 +53,51 @@ def buscar_runtime(nombre, sitios):
     return None
 
 
-def armar(sdk, destino, sitios_runtime, avisar=print):
-    """Crea 'destino' (la borra antes) con lo de arriba. Devuelve la lista de lo que
-    faltó (no imprescindible). ValueError si falta algo imprescindible."""
-    faltan = [n for n in OBLIGATORIAS if not os.path.isfile(os.path.join(sdk or "", n))]
+def carpetas_extra(repo, entorno=None):
+    """Carpetas de donde sacar lo que el paquete instalado no trae (p. ej. las DLL de
+    soporte P2P, que algunas versiones del .whl no llevan): sdk_extra\\ del repo (no se
+    versiona) y la de la variable DAHUA_SDK_EXTRA si está definida. Solo las que existen."""
+    entorno = os.environ if entorno is None else entorno
+    sitios = [os.path.join(repo, "sdk_extra"), entorno.get("DAHUA_SDK_EXTRA", "").strip()]
+    return [s for s in sitios if s and os.path.isdir(s)]
+
+
+def buscar(nombre, sdk, extras):
+    """Ruta de 'nombre': primero en el paquete NetSDK instalado; si no está, en la
+    primera carpeta extra que la tenga. (ruta, carpeta extra o None) o (None, None)."""
+    if sdk and os.path.isfile(os.path.join(sdk, nombre)):
+        return os.path.join(sdk, nombre), None
+    for e in extras:
+        if os.path.isfile(os.path.join(e, nombre)):
+            return os.path.join(e, nombre), e
+    return None, None
+
+
+def armar(sdk, destino, sitios_runtime, avisar=print, extras=()):
+    """Crea 'destino' (la borra antes) con lo de arriba. Lo que el paquete instalado
+    ('sdk') no trae se busca en 'extras' (en orden). Devuelve la lista de lo que faltó
+    (no imprescindible). ValueError si falta algo imprescindible."""
+    extras = list(extras)
+    faltan = [n for n in OBLIGATORIAS if buscar(n, sdk, extras)[0] is None]
     if not sdk or faltan:
         raise ValueError(f"no encuentro el NetSDK oficial ({sdk or 'paquete NetSDK sin '
                          'instalar'}); falta: {', '.join(faltan) or 'todo'}")
     if os.path.isdir(destino):
         shutil.rmtree(destino)
     os.makedirs(os.path.join(destino, "netclient"))
+    de_extra = []
     for n in NETCLIENT:
-        shutil.copy2(os.path.join(sdk, n), os.path.join(destino, "netclient", n))
+        o, e = buscar(n, sdk, extras)
+        shutil.copy2(o, os.path.join(destino, "netclient", n))
+        if e:
+            de_extra.append((os.path.join("netclient", n), e))
     no_estan = []
     for n in RAIZ:
-        o = os.path.join(sdk, n)
-        if os.path.isfile(o):
+        o, e = buscar(n, sdk, extras)
+        if o:
             shutil.copy2(o, os.path.join(destino, n))
+            if e:
+                de_extra.append((n, e))
         else:
             no_estan.append(n)
     for n in RUNTIMES:
@@ -74,6 +106,10 @@ def armar(sdk, destino, sitios_runtime, avisar=print):
             shutil.copy2(o, os.path.join(destino, n))
         else:
             no_estan.append(n)
+    if de_extra:
+        avisar("[i] No venían en el paquete NetSDK instalado; tomadas de la carpeta extra:")
+        for n, e in de_extra:
+            avisar(f"    {n}  <-  {e}")
     if no_estan:
         avisar(f"[AVISO] No están (el verificador puede funcionar igual): {', '.join(no_estan)}")
     return no_estan
@@ -87,7 +123,7 @@ def main(argv):
     sitios = [sys.base_prefix, os.path.join(aqui, "dll"),
               os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32")]
     try:
-        armar(carpeta_sdk(), argv[1], sitios)
+        armar(carpeta_sdk(), argv[1], sitios, extras=carpetas_extra(aqui))
     except (OSError, ValueError) as e:
         print(f"[ERROR] {e}")
         return 1

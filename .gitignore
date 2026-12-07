@@ -9,6 +9,7 @@ __pycache__/
 
 # Binarios de terceros: no se versionan (ver terceros/dh-fwd/LEEME.md y README)
 bin/
+sdk_extra/
 dll/
 *.dll
 *.exe

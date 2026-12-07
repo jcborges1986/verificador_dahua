@@ -53,6 +53,11 @@ Además:
   paquete de desarrolladores de Dahua). No está en PyPI y **no se incluye en este
   repositorio**: descárgalo de la web de Dahua e instálalo con
   `pip install NetSDK-...-py3-none-win_amd64.whl`. Sus DLL las copia `build.bat`.
+- **`sdk_extra\`** (opcional, recomendado): las DLL de soporte P2P del NetSDK de Dahua que
+  algunas versiones del paquete instalado no traen (`P2PDll.dll`, `p35114_sdk.dll`,
+  `dslalien.dll`, `SIPClient.dll` y, si las tienes, `RootCert.cer`, `netServer.pem`,
+  `public.pem`), de 64 bits, sacadas del NetSDK de Dahua. No se versionan (están en
+  `.gitignore`). Ver *Compilar*.
 - **`bin\dh-fwd.exe`** (opcional, para el túnel P2P por número de serie). No se incluye:
   ver [terceros/dh-fwd/LEEME.md](terceros/dh-fwd/LEEME.md).
 - **.NET Framework 4** (viene con Windows) para compilar el lanzador del portable de un
@@ -140,6 +145,15 @@ PyInstaller, la carpeta `dll` solo con el NetSDK oficial y los runtimes de Micro
 (`tools/licencias_terceros.py`) y el portable de un solo .exe
 (`python tools\generar_portable.py --exe dist\VerificadorDahua.exe`; cifra los informes
 si el verificador compilado sabe, salvo con `--sin-cifrar`).
+
+**DLL que el paquete NetSDK no trae (`sdk_extra\`):** `tools/dll_verificador.py` toma
+primero todo del paquete NetSDK instalado (`NetSDK\Libs\win64`). Lo que falte (las DLL de
+soporte P2P que usa `dhnetsdk.dll` para el login P2P/Cloud y los certificados del SDK)
+lo busca en `sdk_extra\` del repositorio y, si está definida, en la carpeta de la
+variable `DAHUA_SDK_EXTRA` (`set DAHUA_SDK_EXTRA=C:\ruta\al\NetSDK\win64`), y dice de
+dónde salió cada una. Pon ahí solo las de 64 bits del NetSDK de Dahua (nunca las de
+ConfigTool). Sin ellas el programa funciona, pero avisa al arrancar y el login P2P puede
+fallar.
 
 **Los datos de uso no se pierden al recompilar:** si `dist\VerificadorDahua` tiene
 `verificador\reportes`, `verificador\datos_pc`, `verificador\logs`, `reportes` o `logs`,
