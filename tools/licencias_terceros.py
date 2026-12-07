@@ -116,10 +116,10 @@ def armar(destino, aqui=AQUI, avisar=print):
     extra("dh-p2p (khoanguyen-3fc)", "protocolo P2P de Dahua (túnel por número de serie)",
           "MIT", os.path.join(aqui, "terceros", "dh_p2p", "LICENSE"), "dh-p2p/LICENSE.txt",
           "https://github.com/khoanguyen-3fc/dh-p2p")
-    # dh-fwd no viene en este repositorio: cada uno lo compila desde su código (ver
-    # terceros/dh-fwd/LEEME.md) y deja su archivo LICENSE en terceros/dh-fwd/.
+    # El binario de dh-fwd no viene en este repositorio: cada uno lo compila desde su
+    # código (ver terceros/dh-fwd/LEEME.md).
     extra("dh-fwd (undervolter)", "bin\\dh-fwd.exe: túnel P2P; programa aparte que solo "
-          "se ejecuta", "la de su repositorio (ver dh-fwd/LICENSE.txt)",
+          "se ejecuta", "MIT",
           os.path.join(aqui, "terceros", "dh-fwd", "LICENSE"), "dh-fwd/LICENSE.txt",
           "https://github.com/undervolter/dh-fwd")
     extra("NetSDK de Dahua (Zhejiang Dahua Technology Co., Ltd.)",

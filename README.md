@@ -196,8 +196,7 @@ Se apoya en el trabajo de otros:
 
 - [khoanguyen-3fc/dh-p2p](https://github.com/khoanguyen-3fc/dh-p2p) — protocolo P2P de
   Dahua (MIT, © 2023 khoanguyen-3fc); copia adaptada en `terceros/dh_p2p/`.
-- [undervolter/dh-fwd](https://github.com/undervolter/dh-fwd) — túnel P2P, ejecutado como
-  programa aparte.
+- [undervolter/dh-fwd](https://github.com/undervolter/dh-fwd) — túnel P2P (MIT), ejecutado como programa aparte.
 - NVD (NIST) y el catálogo KEV de CISA — vulnerabilidades. *This product uses data from
   the NVD API but is not endorsed or certified by the NVD.*
 - DB-IP IP to City Lite (CC BY 4.0) — ubicación aproximada de IP, en base local.

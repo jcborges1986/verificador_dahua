@@ -7,8 +7,7 @@ su número de serie (lo lanza como programa aparte; no forma parte de este códi
 ## Origen
 
 - Proyecto: https://github.com/undervolter/dh-fwd (Go).
-- Licencia: la de ese repositorio. Copia su archivo `LICENSE` aquí, como
-  `terceros\dh-fwd\LICENSE`, para que `build.bat` la reparta con el verificador.
+- Licencia: MIT (© 2026 undervolter); copia en `terceros\dh-fwd\LICENSE`, que build.bat reparte con el verificador.
 
 ## Cambios que necesita el verificador
 
