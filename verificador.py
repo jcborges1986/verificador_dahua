@@ -10,9 +10,11 @@ Auditor, ni su ventana, ni el visor, ni los análisis de video: no se compilan d
 misma así para abrir el túnel P2P en un proceso aparte.
 """
 # Copyright (C) 2026 Juan Borges. Licencia GPL-3.0 (ver LICENSE).
+import os
 import sys
 
 import netsd
+import sdk_dahua
 
 # Antes de nada: con esto netsd sabe que es el verificador (datos, CVE y reportes junto
 # al programa o al .exe, como el portable), haya o no portable.json al lado.
@@ -39,6 +41,15 @@ def main(args=None):
     if args[:1] == ["--tunnel-p2p"]:
         netsd._ejecutar_tunel_subproceso()
         return 0
+    if args[:1] == ["--instalar-sdk"]:
+        # Instalar el NetSDK de Dahua desde un .zip bajado a mano (o descargarlo).
+        return sdk_dahua.desde_argumentos(args)
+    if args in ([], ["--consola"]):
+        # Si faltan las DLL del NetSDK de Dahua (no van en el repositorio), ofrece bajar
+        # el NetSDK oficial de la web de Dahua (ver sdk_dahua.py).
+        sdk_dahua.al_arrancar(os.path.join(sdk_dahua.carpeta_programa(), "dll"),
+                              ventana=not args,
+                              paquete_cargado=getattr(netsd, "NETSDK_WRAPPER_DISPONIBLE", False))
     return netsd.arrancar_verificador(args)
 
 

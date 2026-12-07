@@ -49,10 +49,22 @@ Además:
 - **Python 3.12 o posterior** de [python.org](https://www.python.org) (para ejecutar desde
   el código o compilar; el .exe compilado no necesita Python).
 - Los paquetes de `requirements.txt`.
-- El **NetSDK oficial de Dahua para Python** (`NetSDK-...-py3-none-win_amd64.whl`, del
-  paquete de desarrolladores de Dahua). No está en PyPI y **no se incluye en este
-  repositorio**: descárgalo de la web de Dahua e instálalo con
-  `pip install NetSDK-...-py3-none-win_amd64.whl`. Sus DLL las copia `build.bat`.
+- El **NetSDK oficial de Dahua para Python** (el paquete `NetSDK` y sus DLL). No está en
+  PyPI y **no se incluye en este repositorio**: es software de Dahua con su propia
+  licencia, no software libre. No hace falta buscarlo a mano:
+  - **al abrir el verificador** desde el código, si faltan sus DLL, avisa de que va a
+    descargar el NetSDK oficial de la web de Dahua (con su licencia, aparte de la GPL),
+    pide aceptarlo, lo baja, comprueba su huella SHA-256, deja sus DLL en `dll\`, instala
+    el paquete `NetSDK` de Python y se vuelve a abrir;
+  - o, antes, una sola vez: **`descargar_sdk.bat`** (lo mismo, por consola; `build.bat`
+    también lo ofrece si falta).
+
+  Si la descarga falla (Dahua cambió el enlace, pide registro, no hay internet...), se
+  explica cómo hacerlo a mano: bajar `General_NetSDK_Eng_Python_win64...` de la
+  [página de SDK de Dahua](https://previous-depp.dahuasecurity.com/integration/guide/download/sdk)
+  y ejecutar `descargar_sdk.bat --zip <archivo .zip>` (añade `--sin-verificar` si es otra
+  versión). La versión, el enlace y la huella esperados están al principio de
+  [`sdk_dahua.py`](sdk_dahua.py). Las DLL las copia luego `build.bat` al compilado.
 - **`sdk_extra\`** (opcional, recomendado): las DLL de soporte P2P del NetSDK de Dahua que
   algunas versiones del paquete instalado no traen (`P2PDll.dll`, `p35114_sdk.dll`,
   `dslalien.dll`, `SIPClient.dll` y, si las tienes, `RootCert.cer`, `netServer.pem`,
@@ -71,7 +83,7 @@ cd "verificador dahua"
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-pip install ruta\a\NetSDK-...-py3-none-win_amd64.whl
+descargar_sdk.bat          :: NetSDK oficial de Dahua (o lo ofrece el verificador al abrirse)
 ```
 
 ## Uso

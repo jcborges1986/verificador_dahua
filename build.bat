@@ -4,7 +4,7 @@ REM  build.bat - Compila el Verificador Dahua (VerificadorDahua.exe)
 REM
 REM  Uso: doble clic, o desde cmd:  build.bat
 REM  Necesita: Python 3.12+ con requirements.txt instalado, el paquete NetSDK oficial
-REM  de Dahua (NetSDK-...-py3-none-win_amd64.whl, ver README) y PyInstaller.
+REM  de Dahua (si falta, lo baja sdk_dahua.py / descargar_sdk.bat; ver README) y PyInstaller.
 REM
 REM  Deja en dist\VerificadorDahua:
 REM    verificador\VerificadorDahua.exe (+ _internal, dll y licencias)
@@ -35,6 +35,17 @@ if not errorlevel 1 (
 where pyinstaller >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] No encuentro PyInstaller: pip install -r requirements.txt
+    pause
+    exit /b 1
+)
+REM El NetSDK de Dahua no va en el repositorio (no es software libre): si falta el paquete
+REM NetSDK de Python (de el salen las DLL, ver tools\dll_verificador.py), sdk_dahua.py avisa,
+REM pide aceptar y lo baja de la web de Dahua.
+python -c "import sys,importlib.util; sys.exit(0 if importlib.util.find_spec('NetSDK') else 1)"
+if errorlevel 1 python sdk_dahua.py
+python -c "import sys,importlib.util; sys.exit(0 if importlib.util.find_spec('NetSDK') else 1)"
+if errorlevel 1 (
+    echo [ERROR] Falta el paquete NetSDK de Dahua: ver descargar_sdk.bat y el README.
     pause
     exit /b 1
 )
@@ -102,7 +113,7 @@ REM alguno apareciera, que no entre en el .exe. --optimize 2 quita docstrings y 
 set VERIF_DATOS=
 if exist "%~dp0cve_dahua.json" set VERIF_DATOS=--add-data "%~dp0cve_dahua.json;."
 if exist "%~dp0bin\dh-fwd.exe" set VERIF_DATOS=%VERIF_DATOS% --add-data "%~dp0bin\dh-fwd.exe;bin"
-pyinstaller --noconfirm --optimize 2 --onedir --console --name VerificadorDahua --add-data "%~dp0textos_en.json;." --hidden-import idioma --distpath dist_tmp_verif --workpath build\verificador --specpath build --paths "%~dp0terceros\dh_p2p" --hidden-import portable --hidden-import ventana_portable --hidden-import autor --hidden-import movimiento_lateral --hidden-import tunel_37777 --hidden-import helpers --hidden-import cryptography --hidden-import xmltodict --hidden-import tkinter --hidden-import statistics --hidden-import html --hidden-import urllib.parse --hidden-import avisos --hidden-import exportar_excel --hidden-import sello_tiempo --hidden-import netsd_tipos --hidden-import netsd_diagnostico_p2p --hidden-import equipos_comunes --hidden-import ubicacion --hidden-import registro_log --hidden-import maxminddb --hidden-import maxminddb.extension --exclude-module interfaz --exclude-module visor --exclude-module visor_mosaico --exclude-module visor_salud --exclude-module visor_directo --exclude-module visor_smd --exclude-module smd_indice --exclude-module movil --exclude-module movil_auditor --exclude-module ventana_movil --exclude-module visor_busqueda_objetos --exclude-module anpr_camara --exclude-module captura_manual --exclude-module clip_directo --exclude-module conteo --exclude-module salud_alarmas --exclude-module eventos_dahua --exclude-module ventana_avance --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --exclude-module vigilancia --paths "%~dp0." --hidden-import huellas_internas --hidden-import cifrado_informes %VERIF_DATOS% "%VERIF_SRC%\verificador.py"
+pyinstaller --noconfirm --optimize 2 --onedir --console --name VerificadorDahua --add-data "%~dp0textos_en.json;." --hidden-import idioma --hidden-import sdk_dahua --distpath dist_tmp_verif --workpath build\verificador --specpath build --paths "%~dp0terceros\dh_p2p" --hidden-import portable --hidden-import ventana_portable --hidden-import autor --hidden-import movimiento_lateral --hidden-import tunel_37777 --hidden-import helpers --hidden-import cryptography --hidden-import xmltodict --hidden-import tkinter --hidden-import statistics --hidden-import html --hidden-import urllib.parse --hidden-import avisos --hidden-import exportar_excel --hidden-import sello_tiempo --hidden-import netsd_tipos --hidden-import netsd_diagnostico_p2p --hidden-import equipos_comunes --hidden-import ubicacion --hidden-import registro_log --hidden-import maxminddb --hidden-import maxminddb.extension --exclude-module interfaz --exclude-module visor --exclude-module visor_mosaico --exclude-module visor_salud --exclude-module visor_directo --exclude-module visor_smd --exclude-module smd_indice --exclude-module movil --exclude-module movil_auditor --exclude-module ventana_movil --exclude-module visor_busqueda_objetos --exclude-module anpr_camara --exclude-module captura_manual --exclude-module clip_directo --exclude-module conteo --exclude-module salud_alarmas --exclude-module eventos_dahua --exclude-module ventana_avance --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --exclude-module vigilancia --paths "%~dp0." --hidden-import huellas_internas --hidden-import cifrado_informes %VERIF_DATOS% "%VERIF_SRC%\verificador.py"
 if errorlevel 1 (
     echo [ERROR] PyInstaller fallo: no se compilo el Verificador Dahua.
     call :restaurar_datos

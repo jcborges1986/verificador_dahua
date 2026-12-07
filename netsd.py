@@ -782,7 +782,8 @@ class DahuaNetSDKManager:
                 print("    dhnetsdk.dll las carga internamente solo cuando intentas un login")
                 print("    P2P/Cloud (opción 5). Si faltan, ese login puede fallar por timeout")
                 print("    sin que sea un problema de SN, usuario o contraseña.")
-                print("    Estas DLL sí están en: Downloads\\NETSDK-python-main\\NETSDK-python-main\\")
+                print("    No vienen en el NetSDK público de Dahua: el login P2P va por dh-fwd")
+                print("    (bin\\dh-fwd.exe). Si las tienes, ponlas en la carpeta \\dll.")
 
             # dhconfigsdk.dll, avnetsdk.dll y dhplay.dll de \dll ya no se cargan:
             # nada del programa las usaba y eran las de 2019 (código sin parches
