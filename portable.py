@@ -66,7 +66,10 @@ PREFIJO_CARPETA = "DahuaVerificador"
 # Un solo .exe: el lanzador (tools\lanzador_portable.cs; build.bat lo deja compilado en
 # bin\ del auditor), el portable en .zip pegado detrás y al final MARCA_EXE + la posición
 # donde empieza el .zip (int64). Ver el lanzador para lo que hace al abrirse.
+# build.bat lo deja como .bin (LANZADOR_BIN), no como .exe: solo, sin el portable pegado,
+# no sirve para nada y se abría por error. LANZADOR es el nombre al compilarlo aquí.
 LANZADOR = "lanzador_portable.exe"
+LANZADOR_BIN = "lanzador_portable.bin"
 MARCA_EXE = b"DHVERIF1"
 # build.bat la deja en verificador\ si se compiló con la clave pública de los informes
 # (tools\fuente_verificador.py): entonces el portable puede cifrarlos (opción 30).
@@ -358,9 +361,10 @@ def compilar_lanzador(fuente, salida):
 def ruta_lanzador(origen, carpeta_temporal=None):
     """El lanzador ya compilado (bin\\ del auditor, lo deja build.bat) o, corriendo
     desde netsd.py, compilado ahora en carpeta_temporal. None si no hay forma."""
-    compilado = os.path.join(origen, "bin", LANZADOR)
-    if os.path.exists(compilado):
-        return compilado
+    for nombre in (LANZADOR_BIN, LANZADOR):   # .exe: compilaciones de antes
+        compilado = os.path.join(origen, "bin", nombre)
+        if os.path.exists(compilado):
+            return compilado
     fuente = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools",
                           "lanzador_portable.cs")
     if getattr(sys, "frozen", False) or not os.path.exists(fuente) or not carpeta_temporal:
@@ -505,7 +509,7 @@ def generar_exe(origen, destino_exe, ahora=None, avisar=print, cifrar=True):
     try:
         lanzador = ruta_lanzador(origen, temporal)
         if not lanzador:
-            raise ValueError("falta el lanzador (bin\\lanzador_portable.exe): recompila con "
+            raise ValueError("falta el lanzador (bin\\lanzador_portable.bin): recompila con "
                              "build.bat")
         carpeta = os.path.join(temporal, PREFIJO_CARPETA)
         generar_portable(origen, carpeta, False, ahora, avisar, cifrar=cifrar)

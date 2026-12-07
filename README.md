@@ -119,10 +119,15 @@ Deja en `dist\VerificadorDahua\`:
 
 ```
 verificador\VerificadorDahua.exe   (+ _internal, dll del NetSDK y licencias)
-bin\lanzador_portable.exe          (para el portable de un solo .exe)
+bin\lanzador_portable.bin          (pieza del portable de un solo .exe; no se abre)
 bin\dh-fwd.exe                     (si lo pusiste en bin\)
 cve_dahua.json, licencias\, version.txt
 ```
+
+El programa es `verificador\VerificadorDahua.exe`. El lanzador de `bin\` va como
+`.bin` porque solo no sirve: es la pieza a la que `python tools\generar_portable.py` pega
+el portable para hacer el .exe de un solo archivo (si se abre un lanzador sin el
+portable dentro, avisa de que es el lanzador vacío y de cómo generar el portable).
 
 Pasos: recorte de solo lectura y huellas internas (`tools/fuente_verificador.py`),
 PyInstaller, la carpeta `dll` solo con el NetSDK oficial y los runtimes de Microsoft

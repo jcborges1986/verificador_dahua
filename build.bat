@@ -8,7 +8,8 @@ REM  de Dahua (NetSDK-...-py3-none-win_amd64.whl, ver README) y PyInstaller.
 REM
 REM  Deja en dist\VerificadorDahua:
 REM    verificador\VerificadorDahua.exe (+ _internal, dll y licencias)
-REM    bin\lanzador_portable.exe   (para el portable en un solo .exe; con csc.exe)
+REM    bin\lanzador_portable.bin   (pieza del portable en un solo .exe; con csc.exe;
+REM                                  NO se abre: generar_portable.py le pega el portable)
 REM    bin\dh-fwd.exe              (si lo pusiste en bin\: ver terceros\dh-fwd\LEEME.md)
 REM    cve_dahua.json, licencias\, version.txt
 REM  Despues, el portable (carpeta, .zip o un solo .exe):  python tools\generar_portable.py
@@ -46,8 +47,15 @@ REM solo se puede hacer como carpeta o .zip.
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if not exist "%CSC%" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
 if exist "%CSC%" (
-    "%CSC%" -nologo -codepage:65001 -target:winexe -optimize+ -out:"%DESTINO%\bin\lanzador_portable.exe" -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll "tools\lanzador_portable.cs" >nul
-    if errorlevel 1 echo [AVISO] No se pudo compilar tools\lanzador_portable.cs: no habra portable de un solo .exe.
+    REM Se compila en build\ y se deja en bin\ como .bin: solo (sin el portable pegado) no
+    REM sirve para nada, y como .exe se abria por error.
+    mkdir build >nul 2>&1
+    "%CSC%" -nologo -codepage:65001 -target:winexe -optimize+ -out:"build\lanzador_portable.exe" -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll "tools\lanzador_portable.cs" >nul
+    if errorlevel 1 (
+        echo [AVISO] No se pudo compilar tools\lanzador_portable.cs: no habra portable de un solo .exe.
+    ) else (
+        move /Y "build\lanzador_portable.exe" "%DESTINO%\bin\lanzador_portable.bin" >nul
+    )
 ) else (
     echo [AVISO] No esta csc.exe ^(.NET Framework 4^): no habra portable de un solo .exe.
 )
@@ -129,6 +137,16 @@ if exist "%DESTINO%\bin\dh-fwd.exe" "%SIGNTOOL%" sign /sha1 %FIRMA_CERT% /fd SHA
 :fin_firma
 
 echo.
-echo Listo: %cd%\%DESTINO%
-echo Para generar el portable:  python tools\generar_portable.py
+echo ============================================================
+echo  Listo: %cd%\%DESTINO%
+echo.
+echo  El programa a abrir es:
+echo    %cd%\%DESTINO%\verificador\VerificadorDahua.exe
+echo.
+echo  Para el portable (carpeta, .zip o un solo .exe para llevar en un USB):
+echo    python tools\generar_portable.py
+echo.
+echo  bin\lanzador_portable.bin NO es un programa: es la pieza que usa
+echo  generar_portable.py para el portable de un solo .exe.
+echo ============================================================
 endlocal

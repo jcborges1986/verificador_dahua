@@ -55,6 +55,12 @@ static class Lanzador
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
         }
         Application.EnableVisualStyles();
+        if (EsLanzadorVacio(yo))
+        {
+            MessageBox.Show(AVISO_VACIO, "Verificador Dahua", MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
+            return 1;
+        }
         LimpiarAnteriores();
         string destino = Path.Combine(Path.GetTempPath(),
                                       PREFIJO + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -137,8 +143,36 @@ static class Lanzador
         return error;
     }
 
+    // El lanzador tal como lo compila build.bat (bin\lanzador_portable.bin), sin el portable
+    // pegado: pesa unos KB. Un portable cortado al copiarlo pesa megas: ese sí es una copia
+    // incompleta.
+    const long TAMANO_MAX_VACIO = 1024 * 1024;
+    const string AVISO_VACIO =
+        "Este es el lanzador vacío del Verificador Dahua.\n\n" +
+        "Para usarlo, genera el portable con:\n    python tools\\generar_portable.py\n\n" +
+        "Para abrir el verificador sin portable, usa:\n" +
+        "    dist\\VerificadorDahua\\verificador\\VerificadorDahua.exe";
+
+    static bool EsLanzadorVacio(string yo)
+    {
+        try
+        {
+            using (var fs = new FileStream(yo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                if (fs.Length > TAMANO_MAX_VACIO) return false;
+                long fin = FinDelPaquete(fs);
+                if (fin < 16) return true;
+                var cola = new byte[16];
+                fs.Seek(fin - 16, SeekOrigin.Begin);
+                return fs.Read(cola, 0, 16) != 16 || Encoding.ASCII.GetString(cola, 0, 8) != MARCA;
+            }
+        }
+        catch { return false; }   // que lo diga Extraer, con su error
+    }
+
     static void Extraer(string yo, string destino)
     {
+        if (EsLanzadorVacio(yo)) throw new InvalidDataException(AVISO_VACIO);
         using (var fs = new FileStream(yo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
             long fin = FinDelPaquete(fs);

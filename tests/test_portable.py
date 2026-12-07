@@ -540,9 +540,9 @@ class UnSoloExe(Base):
     def test_generar_exe(self):
         origen = os.path.join(self.dir, "DahuaAuditor")
         for r in ("verificador/VerificadorDahua.exe", "verificador/_internal/a.pyd", "verificador/dll/x.dll", "bin/dh-fwd.exe",
-                  "bin/" + portable.LANZADOR, "reportes/cliente.docx", "cve_dahua.json"):
+                  "bin/" + portable.LANZADOR_BIN, "reportes/cliente.docx", "cve_dahua.json"):
             escribir(os.path.join(origen, r))
-        shutil.copy(self.lanzador, os.path.join(origen, "bin", portable.LANZADOR))
+        shutil.copy(self.lanzador, os.path.join(origen, "bin", portable.LANZADOR_BIN))
         exe = os.path.join(self.dir, "USB", "DahuaVerificador_20261125.exe")
         with mock.patch.object(portable, "ruta_manual_proyecto", return_value=None):
             ruta, tamano = silencio(portable.generar_exe, origen, exe, AHORA)
@@ -553,7 +553,7 @@ class UnSoloExe(Base):
             nombres = zipfile.ZipFile(io.BytesIO(f.read(largo))).namelist()
         self.assertIn("portable.json", nombres)
         self.assertIn("bin/dh-fwd.exe", nombres)
-        self.assertNotIn("bin/" + portable.LANZADOR, nombres)   # el lanzador no va dos veces
+        self.assertNotIn("bin/" + portable.LANZADOR_BIN, nombres)   # el lanzador no va dos veces
         self.assertFalse(any(n.startswith("reportes") for n in nombres))
         self.assertIn(portable.ARCHIVO_HUELLAS, nombres)
         # Junto al .exe, su huella SHA-256 en el formato de sha256sum.
@@ -640,8 +640,8 @@ class UnSoloExe(Base):
         for r in ("verificador/VerificadorDahua.exe", "verificador/_internal/a.pyd",
                   "verificador/dll/x.dll"):
             escribir(os.path.join(origen, r))
-        escribir(os.path.join(origen, "bin", portable.LANZADOR))
-        shutil.copy(self.lanzador, os.path.join(origen, "bin", portable.LANZADOR))
+        escribir(os.path.join(origen, "bin", portable.LANZADOR_BIN))
+        shutil.copy(self.lanzador, os.path.join(origen, "bin", portable.LANZADOR_BIN))
         exe = os.path.join(self.dir, "V.exe")
         with mock.patch.object(portable, "ruta_manual_proyecto", return_value=None), \
                 mock.patch.object(portable, "firmar_exe", side_effect=OSError("sin cert")), \
@@ -664,6 +664,16 @@ class UnSoloExe(Base):
         self.assertEqual(r.returncode, 0)
         with open(os.path.join(destino, "portable.json"), encoding="utf-8") as f:
             self.assertEqual(f.read(), '{"modo": "verificacion"}')
+
+    def test_ruta_lanzador_prefiere_el_bin_y_acepta_el_exe_de_antes(self):
+        origen = os.path.join(self.dir, "DahuaAuditor")
+        viejo = os.path.join(origen, "bin", portable.LANZADOR)
+        escribir(viejo)
+        with mock.patch.object(portable.sys, "frozen", True, create=True):
+            self.assertEqual(portable.ruta_lanzador(origen), viejo)
+            nuevo = os.path.join(origen, "bin", portable.LANZADOR_BIN)
+            escribir(nuevo)
+            self.assertEqual(portable.ruta_lanzador(origen), nuevo)
 
     def test_sin_lanzador(self):
         origen = os.path.join(self.dir, "DahuaAuditor")
@@ -703,10 +713,13 @@ class UnSoloExe(Base):
                 with open(os.path.join(self.carpeta, rel), "rb") as f1, \
                         open(os.path.join(destino, rel), "rb") as f2:
                     self.assertEqual(f1.read(), f2.read(), rel)
-        # un .exe sin el portable detrás no extrae nada
+        # un .exe sin el portable detrás no extrae nada, y dice que es el lanzador vacío
         r = subprocess.run([lanzador, "--solo-extraer", os.path.join(self.dir, "nada")],
                            timeout=60, capture_output=True)
         self.assertNotEqual(r.returncode, 0)
+        self.assertIn("lanzador vac", r.stderr.decode("utf-8", "replace")
+                      + r.stderr.decode("cp850", "replace"))
+        self.assertIn("generar_portable.py", r.stderr.decode("ascii", "replace"))
 
 
 class DatosJuntoAlExe(Base):
