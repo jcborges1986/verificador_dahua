@@ -9,6 +9,7 @@ Auditor, ni su ventana, ni el visor, ni los análisis de video: no se compilan d
 --tunnel-p2p es interno: la auditoría completa por número de serie se relanza a sí
 misma así para abrir el túnel P2P en un proceso aparte.
 """
+# Copyright (C) 2026 Juan Borges. Licencia GPL-3.0 (ver LICENSE).
 import sys
 
 import netsd
