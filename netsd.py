@@ -651,6 +651,11 @@ class DahuaNetSDKManager:
         if getattr(sys, "frozen", False):
             exe_dir = os.path.dirname(os.path.abspath(sys.executable))
             candidatos_base.append(exe_dir)
+            # El .exe de un solo archivo sin el NetSDK dentro: lo descargado queda en la
+            # dll junto a ese .exe (sdk_dahua.dll_por_defecto), no en la carpeta temporal.
+            datos_exe = os.environ.get("DAHUA_PORTABLE_DATOS")
+            if datos_exe and os.path.isdir(datos_exe):
+                candidatos_base.append(os.path.abspath(datos_exe))
             candidatos_base.append(os.path.dirname(exe_dir))  # por si el .exe quedó dentro de \_internal
             if hasattr(sys, "_MEIPASS"):
                 candidatos_base.append(sys._MEIPASS)

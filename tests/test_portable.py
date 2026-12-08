@@ -828,6 +828,8 @@ class GenerarRelease(Base):
                   "verificador/reportes/cliente.csv", "verificador/datos_pc/config.json",
                   "verificador/logs/v.log", "reportes/r.csv", "logs/l.log"):
             escribir(os.path.join(self.origen, r))
+        with open(os.path.join(self.origen, "bin", portable.LANZADOR_BIN), "wb") as f:
+            f.write(b"MZ lanzador falso " * 50)
         self.salida = os.path.join(self.dir, "dist", "Release")
         self.parche = mock.patch.object(portable, "ruta_manual_proyecto", return_value=None)
         self.parche.start()
@@ -857,14 +859,39 @@ class GenerarRelease(Base):
             self.assertFalse(any(prohibido in n for n in nombres), prohibido)
         self.assertFalse(datos["cifrar_informes"])
         self.assertIn("--instalar-sdk", leeme)
-        # solo quedan el .zip y su huella: la carpeta intermedia se borra
+        # solo quedan el .zip, el .exe de un solo archivo y sus huellas: la carpeta
+        # intermedia se borra
         self.assertEqual(sorted(os.listdir(self.salida)),
-                         ["VerificadorDahua_20261125.zip", "VerificadorDahua_20261125.zip.sha256"])
+                         ["VerificadorDahua_20261125.exe", "VerificadorDahua_20261125.exe.sha256",
+                          "VerificadorDahua_20261125.zip", "VerificadorDahua_20261125.zip.sha256"])
         self.assertEqual(portable.leer_huella(self._zip() + ".sha256"),
                          portable.sha256_de(self._zip()))
         # la compilación no pierde su dll (el portable para el USB la sigue llevando)
         self.assertTrue(os.path.isfile(os.path.join(
             self.origen, "verificador", "dll", "netclient", "dhnetsdk.dll")))
+
+    def test_exe_de_un_solo_archivo_sin_dll_de_dahua(self):
+        self.assertEqual(self._ejecutar()[0], 0)
+        exe = self._zip("VerificadorDahua_20261125.exe")
+        inicio, largo = portable.leer_cola_exe(exe)
+        with open(exe, "rb") as f:
+            f.seek(inicio)
+            z = zipfile.ZipFile(io.BytesIO(f.read(largo)))
+        nombres = z.namelist()
+        self.assertTrue(any(n.endswith("VerificadorDahua.exe") for n in nombres))
+        for prohibido in ("/dll/", ".dll", "reportes", "datos_pc", "logs"):
+            self.assertFalse(any(prohibido in n for n in nombres), prohibido)
+        datos = json.loads(z.read(next(n for n in nombres
+                                       if n.endswith(netsd.ARCHIVO_PORTABLE))))
+        self.assertFalse(datos["cifrar_informes"])
+        self.assertEqual(portable.leer_huella(exe + ".sha256"), portable.sha256_de(exe))
+
+    def test_sin_lanzador_queda_el_zip(self):
+        os.remove(os.path.join(self.origen, "bin", portable.LANZADOR_BIN))
+        with mock.patch.object(portable, "ruta_lanzador", return_value=None):
+            self.assertEqual(self._ejecutar(), (0, ""))
+        self.assertEqual(sorted(os.listdir(self.salida)),
+                         ["VerificadorDahua_20261125.zip", "VerificadorDahua_20261125.zip.sha256"])
 
     def test_no_pisa_un_zip_anterior(self):
         escribir(self._zip(), "zip viejo")

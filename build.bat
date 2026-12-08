@@ -15,7 +15,7 @@ REM    cve_dahua.json, licencias\, version.txt
 REM  Y el portable en un solo archivo: dist\VerificadorDahua.exe (+ .sha256), para el USB
 REM  (con csc.exe; lo genera tools\generar_portable.py --exe).
 REM  Al final pregunta si preparar el .zip para la Release de GitHub: dist\Release\
-REM  VerificadorDahua_AAAAMMDD.zip (+ .sha256), sin las DLL de Dahua.
+REM  VerificadorDahua_AAAAMMDD.zip y .exe de un solo archivo (+ .sha256), sin nada de Dahua.
 REM  Los reportes, datos_pc y logs que hubiera en dist\VerificadorDahua se conservan.
 REM  Otros formatos del portable (carpeta o .zip):  python tools\generar_portable.py
 REM ============================================================
@@ -230,7 +230,7 @@ if defined PORTABLE_OK (
     echo  Portable de un solo archivo: NO generado ^(ver los avisos de arriba^)
 )
 echo  Programa en carpeta: %DESTINO%\verificador\VerificadorDahua.exe
-if defined RELEASE_OK echo  Release de GitHub: el .zip y su .sha256 en %RELEASE_DIR% ^(sin DLL de Dahua^)
+if defined RELEASE_OK echo  Release de GitHub: el .zip, el .exe de un solo archivo y sus .sha256 en %RELEASE_DIR% ^(sin nada de Dahua^)
 echo.
 echo  Otros formatos del portable (carpeta o .zip): python tools\generar_portable.py
 echo  bin\lanzador_portable.bin NO es un programa: es la pieza del portable de un solo .exe.

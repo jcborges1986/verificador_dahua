@@ -52,7 +52,7 @@ def main(args=None):
     if args in ([], ["--consola"]):
         # Si faltan las DLL del NetSDK de Dahua (no van en el repositorio), ofrece bajar
         # el NetSDK oficial de la web de Dahua (ver sdk_dahua.py).
-        sdk_dahua.al_arrancar(os.path.join(sdk_dahua.carpeta_programa(), "dll"),
+        sdk_dahua.al_arrancar(sdk_dahua.dll_por_defecto(),
                               ventana=not args,
                               paquete_cargado=getattr(netsd, "NETSDK_WRAPPER_DISPONIBLE", False))
     return netsd.arrancar_verificador(args)

@@ -288,6 +288,28 @@ class TestModuloPython(Base):
             self.assertTrue(sdk_dahua.asegurar(self.dll, preguntar=lambda p: "S"))
         obtener.assert_called_once()
 
+    def test_dll_por_defecto(self):
+        """La del programa; desde el .exe de un solo archivo sin el NetSDK dentro, la de
+        junto a ese .exe (DAHUA_PORTABLE_DATOS), para no bajarlo cada vez."""
+        programa = os.path.join(self.tmp, "programa")
+        usb = os.path.join(self.tmp, "usb")
+        os.makedirs(usb)
+        propia = os.path.join(programa, "dll")
+        with mock.patch.object(sdk_dahua, "carpeta_programa", return_value=programa):
+            with mock.patch.dict(os.environ, {"DAHUA_PORTABLE_DATOS": usb}):
+                # desde el código: siempre la del programa
+                self.assertEqual(sdk_dahua.dll_por_defecto(), propia)
+                with mock.patch.object(sys, "frozen", True, create=True):
+                    self.assertEqual(sdk_dahua.dll_por_defecto(), os.path.join(usb, "dll"))
+                    # el .exe trae el NetSDK completo (portable del USB): la suya
+                    hacer_zip(self.zip)
+                    sdk_dahua.instalar_zip(self.zip, propia)
+                    self.assertEqual(sdk_dahua.dll_por_defecto(), propia)
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.dict(os.environ, {"DAHUA_PORTABLE_DATOS": ""}):
+                shutil.rmtree(propia)
+                self.assertEqual(sdk_dahua.dll_por_defecto(), propia)   # sin lanzador
+
     def test_verificador_lo_prepara_antes_de_netsd(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                "verificador.py"), encoding="utf-8") as f:

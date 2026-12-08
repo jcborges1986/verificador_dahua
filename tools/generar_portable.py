@@ -11,10 +11,13 @@ solo .exe) a partir de lo que dejó build.bat en dist\\VerificadorDahua.
         verificador compilado los cifra, salvo con --sin-cifrar. Código 1 si falla.
 
     python tools\\generar_portable.py --release <carpeta> [--cifrar] [--origen <carpeta>]
-        El .zip para la Release de GitHub en <carpeta> (VerificadorDahua_AAAAMMDD.zip y su
-        .sha256): el portable en carpeta SIN las DLL de Dahua, que no se pueden repartir
-        (el verificador baja el NetSDK oficial al abrirse). No cifra los informes con tu
-        clave salvo con --cifrar: quien lo descargue no podría leer los suyos.
+        Para la Release de GitHub en <carpeta>: VerificadorDahua_AAAAMMDD.zip (el portable
+        en carpeta) y VerificadorDahua_AAAAMMDD.exe (el mismo en un solo archivo; si está
+        el lanzador), cada uno con su .sha256. Los dos SIN las DLL ni el módulo NetSDK de
+        Dahua, que no se pueden repartir (el verificador baja el NetSDK oficial al
+        abrirse; el .exe único lo deja en una carpeta dll junto a él). No cifra los
+        informes con tu clave salvo con --cifrar: quien lo descargue no podría leer los
+        suyos.
 
 El portable no lleva informes, registros ni configuración de este PC.
 """
@@ -75,6 +78,21 @@ def generar_release(carpeta, cifrar=False, origen=None, ahora=None, avisar=print
     avisar(f"[✔] Release: {zip_ruta} ({os.path.getsize(zip_ruta) / 1048576:.1f} MB, "
            f"sin DLL de Dahua{', cifra los informes' if cifrar else ''})")
     avisar(f"    SHA-256: {huella} (también en {os.path.basename(zip_ruta)}.sha256)")
+    # El mismo, en un solo .exe (con el mismo nombre que el .zip).
+    exe = os.path.splitext(zip_ruta)[0] + ".exe"
+    if os.path.exists(exe):
+        avisar(f"[!] Ya existe {exe}: no se genera el .exe de un solo archivo.")
+        return 0
+    try:
+        ruta, tamano = portable.generar_exe(origen, exe, ahora=ahora, avisar=avisar,
+                                            cifrar=cifrar, sin_sdk=True)
+    except (ValueError, OSError) as e:
+        avisar(f"[!] Sin .exe de un solo archivo para la Release ({e}); el .zip vale igual.")
+        return 0
+    avisar(f"[✔] Release, un solo archivo: {ruta} ({tamano / 1048576:.1f} MB, sin DLL de "
+           f"Dahua)")
+    avisar(f"    SHA-256: {portable.leer_huella(ruta + '.sha256')} (también en "
+           f"{os.path.basename(ruta)}.sha256)")
     return 0
 
 

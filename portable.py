@@ -520,8 +520,9 @@ def archivo_libre(ruta):
     return candidata
 
 
-def generar_exe(origen, destino_exe, ahora=None, avisar=print, cifrar=True):
-    """El portable en un solo .exe. Devuelve (ruta del .exe, bytes)."""
+def generar_exe(origen, destino_exe, ahora=None, avisar=print, cifrar=True, sin_sdk=False):
+    """El portable en un solo .exe. Devuelve (ruta del .exe, bytes). 'sin_sdk': sin las
+    DLL de Dahua (Release de GitHub); al abrirlo las descarga a la dll junto al .exe."""
     if _dentro_de(destino_exe, origen):
         raise ValueError("el .exe no puede ir dentro de la carpeta del propio auditor")
     if os.path.exists(destino_exe):
@@ -533,7 +534,7 @@ def generar_exe(origen, destino_exe, ahora=None, avisar=print, cifrar=True):
             raise ValueError("falta el lanzador (bin\\lanzador_portable.bin): recompila con "
                              "build.bat")
         carpeta = os.path.join(temporal, PREFIJO_CARPETA)
-        generar_portable(origen, carpeta, False, ahora, avisar, cifrar=cifrar)
+        generar_portable(origen, carpeta, False, ahora, avisar, cifrar=cifrar, sin_sdk=sin_sdk)
         os.makedirs(os.path.dirname(os.path.abspath(destino_exe)), exist_ok=True)
         try:
             pegar_exe(lanzador, carpeta, destino_exe, avisar)

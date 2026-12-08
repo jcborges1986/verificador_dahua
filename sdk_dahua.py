@@ -83,6 +83,19 @@ def carpeta_programa():
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def dll_por_defecto():
+    """La carpeta dll del NetSDK: la del programa. Pero si corre desde el .exe de un solo
+    archivo (tools\\lanzador_portable.cs: el programa va en una carpeta temporal que se
+    borra al cerrar, y DAHUA_PORTABLE_DATOS es la carpeta de ese .exe) y no trae el
+    NetSDK completo, la dll junto a ese .exe: así se descarga una sola vez."""
+    propia = os.path.join(carpeta_programa(), "dll")
+    datos = os.environ.get("DAHUA_PORTABLE_DATOS")
+    if (getattr(sys, "frozen", False) and datos and os.path.isdir(datos)
+            and (faltan(propia) or not paquete_en_dll(propia))):
+        return os.path.join(datos, "dll")
+    return propia
+
+
 def faltan(carpeta_dll):
     """Las DLL imprescindibles del NetSDK que no están en carpeta_dll\\netclient."""
     return [n for n in NETCLIENT
@@ -102,7 +115,7 @@ def preparar_paquete(carpeta_dll=None):
     True si la añadió (o ya estaba)."""
     if not getattr(sys, "frozen", False):
         return False
-    carpeta_dll = carpeta_dll or os.path.join(carpeta_programa(), "dll")
+    carpeta_dll = carpeta_dll or dll_por_defecto()
     if not paquete_en_dll(carpeta_dll):
         return False
     ruta = os.path.abspath(os.path.join(carpeta_dll, CARPETA_PY))
@@ -344,7 +357,7 @@ def asegurar(carpeta_dll=None, ventana=False, preguntar=None):
     aceptación, descarga e instala. Devuelve True si al final está todo, False si no (el
     programa sigue: sin el SDK, lo que lo necesita avisará al usarlo). 'ventana': con
     cuadros de Tk en vez de la consola."""
-    carpeta_dll = carpeta_dll or os.path.join(carpeta_programa(), "dll")
+    carpeta_dll = carpeta_dll or dll_por_defecto()
     if not faltan(carpeta_dll) and paquete_python_instalado(carpeta_dll):
         return True
     if os.environ.get("DAHUA_SIN_DESCARGA_SDK") == "1":
@@ -487,7 +500,7 @@ def main(args=None):
     a = p.parse_args(args)
     if a.sin_verificar and not a.zip:
         p.error("--sin-verificar solo vale con --zip")
-    carpeta_dll = os.path.abspath(a.dll or os.path.join(carpeta_programa(), "dll"))
+    carpeta_dll = os.path.abspath(a.dll or dll_por_defecto())
     if not a.forzar and not faltan(carpeta_dll) and (a.sin_pip
                                                      or paquete_python_instalado(carpeta_dll)):
         print(_t(f"[i] El NetSDK ya está en {carpeta_dll} (usa --forzar para reinstalarlo)."))
