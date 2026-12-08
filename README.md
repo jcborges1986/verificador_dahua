@@ -14,6 +14,24 @@ un USB a casa del cliente: se abre con doble clic, no se instala y no deja datos
 > Para revisar una red local el programa pide escribir `AUTORIZO` y deja anotado quién,
 > para qué cliente y cuándo.
 
+![Revisión de una red local: semáforo por equipo, CVE y P2P sin contraseña](docs/img/ventana_red_local.png)
+
+<sub>Capturas con datos de ejemplo: los números de serie, el cliente y las IP no son de
+equipos reales.</sub>
+
+---
+
+## Cómo se ve
+
+**Por número de serie** (nubes P2P de Dahua): si está en línea, si abre el P2P o da el
+video sin contraseña.
+
+![Comprobación por número de serie](docs/img/por_numero_de_serie.png)
+
+**Mientras revisa**, el registro muestra cada paso:
+
+![Registro en vivo de la revisión](docs/img/registro_en_vivo.png)
+
 ---
 
 ## Qué hace
