@@ -38,11 +38,16 @@ class Arranque(unittest.TestCase):
 
     def test_cualquier_argumento_abre_solo_el_verificador(self):
         """Ni --visor, ni --gui, ni nada abre el Auditor: todo va a arrancar_verificador."""
+        import sdk_dahua
         for args in ([], ["--visor"], ["--gui"], ["--consola"], ["--reporte", "x"],
                      ["--desinstalar"]):
-            with mock.patch.object(netsd, "arrancar_verificador", return_value=0) as arr:
+            # Sin el NetSDK (GitHub Actions) al_arrancar abriría «¿Descargar?» y la prueba
+            # se quedaba esperando para siempre (visto 08/12/2026).
+            with mock.patch.object(netsd, "arrancar_verificador", return_value=0) as arr, \
+                    mock.patch.object(sdk_dahua, "al_arrancar") as sdk:
                 self.assertEqual(self.v.main(args), 0)
             arr.assert_called_once_with(args)
+            self.assertEqual(sdk.called, args in ([], ["--consola"]))
         # Y el menú del Auditor ni siquiera está en este netsd.
         self.assertFalse(hasattr(netsd, "menu"))
 

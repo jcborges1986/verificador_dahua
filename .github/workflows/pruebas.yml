@@ -11,6 +11,9 @@ jobs:
   pruebas:
     # El verificador es solo para Windows (NetSDK de Dahua, DLL, tkinter de python.org).
     runs-on: windows-latest
+    # Aquí tardan ~30 s. Si algo se queda esperando (una ventana de Tk, una pregunta), que
+    # no gaste horas de minutos de Actions: el 08/12/2026 seis ejecuciones se colgaron así.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
