@@ -13,8 +13,13 @@ misma así para abrir el túnel P2P en un proceso aparte.
 import os
 import sys
 
-import netsd
 import sdk_dahua
+
+# Compilado, el módulo de Python del NetSDK de Dahua no va dentro del .exe (es de Dahua):
+# se carga de dll\python, donde lo deja sdk_dahua al descargarlo. Antes de importar netsd.
+sdk_dahua.preparar_paquete()
+
+import netsd  # noqa: E402
 
 # Antes de nada: con esto netsd sabe que es el verificador (datos, CVE y reportes junto
 # al programa o al .exe, como el portable), haya o no portable.json al lado.

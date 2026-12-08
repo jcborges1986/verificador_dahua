@@ -14,6 +14,8 @@ REM    bin\dh-fwd.exe              (si lo pusiste en bin\: ver terceros\dh-fwd\L
 REM    cve_dahua.json, licencias\, version.txt
 REM  Y el portable en un solo archivo: dist\VerificadorDahua.exe (+ .sha256), para el USB
 REM  (con csc.exe; lo genera tools\generar_portable.py --exe).
+REM  Al final pregunta si preparar el .zip para la Release de GitHub: dist\Release\
+REM  VerificadorDahua_AAAAMMDD.zip (+ .sha256), sin las DLL de Dahua.
 REM  Los reportes, datos_pc y logs que hubiera en dist\VerificadorDahua se conservan.
 REM  Otros formatos del portable (carpeta o .zip):  python tools\generar_portable.py
 REM ============================================================
@@ -110,10 +112,12 @@ echo.
 echo [4/7] Compilando VerificadorDahua.exe con PyInstaller...
 REM --exclude-module: modulos del Dahua Auditor que no existen en este repositorio; si
 REM alguno apareciera, que no entre en el .exe. --optimize 2 quita docstrings y asserts.
+REM NetSDK (el modulo de Python de Dahua) tampoco va dentro: es de Dahua. El .exe lo carga
+REM de dll\python\NetSDK (lo pone ahi dll_verificador.py o la descarga de sdk_dahua.py).
 set VERIF_DATOS=
 if exist "%~dp0cve_dahua.json" set VERIF_DATOS=--add-data "%~dp0cve_dahua.json;."
 if exist "%~dp0bin\dh-fwd.exe" set VERIF_DATOS=%VERIF_DATOS% --add-data "%~dp0bin\dh-fwd.exe;bin"
-pyinstaller --noconfirm --optimize 2 --onedir --console --name VerificadorDahua --add-data "%~dp0textos_en.json;." --hidden-import idioma --hidden-import sdk_dahua --distpath dist_tmp_verif --workpath build\verificador --specpath build --paths "%~dp0terceros\dh_p2p" --hidden-import portable --hidden-import ventana_portable --hidden-import autor --hidden-import movimiento_lateral --hidden-import tunel_37777 --hidden-import helpers --hidden-import cryptography --hidden-import xmltodict --hidden-import tkinter --hidden-import statistics --hidden-import html --hidden-import urllib.parse --hidden-import avisos --hidden-import exportar_excel --hidden-import sello_tiempo --hidden-import netsd_tipos --hidden-import netsd_diagnostico_p2p --hidden-import equipos_comunes --hidden-import ubicacion --hidden-import registro_log --hidden-import maxminddb --hidden-import maxminddb.extension --exclude-module interfaz --exclude-module visor --exclude-module visor_mosaico --exclude-module visor_salud --exclude-module visor_directo --exclude-module visor_smd --exclude-module smd_indice --exclude-module movil --exclude-module movil_auditor --exclude-module ventana_movil --exclude-module visor_busqueda_objetos --exclude-module anpr_camara --exclude-module captura_manual --exclude-module clip_directo --exclude-module conteo --exclude-module salud_alarmas --exclude-module eventos_dahua --exclude-module ventana_avance --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --exclude-module vigilancia --paths "%~dp0." --hidden-import huellas_internas --hidden-import cifrado_informes %VERIF_DATOS% "%VERIF_SRC%\verificador.py"
+pyinstaller --noconfirm --optimize 2 --onedir --console --name VerificadorDahua --add-data "%~dp0textos_en.json;." --hidden-import idioma --hidden-import sdk_dahua --distpath dist_tmp_verif --workpath build\verificador --specpath build --paths "%~dp0terceros\dh_p2p" --hidden-import portable --hidden-import ventana_portable --hidden-import autor --hidden-import movimiento_lateral --hidden-import tunel_37777 --hidden-import helpers --hidden-import cryptography --hidden-import xmltodict --hidden-import tkinter --hidden-import statistics --hidden-import html --hidden-import urllib.parse --hidden-import avisos --hidden-import exportar_excel --hidden-import sello_tiempo --hidden-import netsd_tipos --hidden-import netsd_diagnostico_p2p --hidden-import equipos_comunes --hidden-import ubicacion --hidden-import registro_log --hidden-import maxminddb --hidden-import maxminddb.extension --exclude-module interfaz --exclude-module visor --exclude-module visor_mosaico --exclude-module visor_salud --exclude-module visor_directo --exclude-module visor_smd --exclude-module smd_indice --exclude-module movil --exclude-module movil_auditor --exclude-module ventana_movil --exclude-module visor_busqueda_objetos --exclude-module anpr_camara --exclude-module captura_manual --exclude-module clip_directo --exclude-module conteo --exclude-module salud_alarmas --exclude-module eventos_dahua --exclude-module ventana_avance --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --exclude-module vigilancia --exclude-module NetSDK --paths "%~dp0." --hidden-import huellas_internas --hidden-import cifrado_informes %VERIF_DATOS% "%VERIF_SRC%\verificador.py"
 if errorlevel 1 (
     echo [ERROR] PyInstaller fallo: no se compilo el Verificador Dahua.
     call :restaurar_datos
@@ -197,6 +201,22 @@ if exist "%DESTINO%\bin\lanzador_portable.bin" (
     if exist "%PORTABLE_EXE%.sha256" del /F /Q "%PORTABLE_EXE%.sha256"
 )
 
+REM .zip para la Release de GitHub (opcional, pregunta): el portable en carpeta SIN las
+REM DLL de Dahua (no se pueden repartir; el verificador baja el NetSDK oficial al abrirse)
+REM y sin cifrar los informes con tu clave. Tambien antes de devolver los datos de uso.
+set "RELEASE_DIR=dist\Release"
+set "RELEASE_OK="
+echo.
+choice /C SN /N /M "Preparar tambien el .zip para la Release de GitHub (sin las DLL de Dahua)? [S/N]: "
+if errorlevel 2 goto fin_release
+python tools\generar_portable.py --release "%RELEASE_DIR%"
+if errorlevel 1 (
+    echo [AVISO] No se pudo generar el .zip de la Release ^(ver arriba^).
+) else (
+    set "RELEASE_OK=1"
+)
+:fin_release
+
 call :restaurar_datos
 
 echo.
@@ -210,6 +230,7 @@ if defined PORTABLE_OK (
     echo  Portable de un solo archivo: NO generado ^(ver los avisos de arriba^)
 )
 echo  Programa en carpeta: %DESTINO%\verificador\VerificadorDahua.exe
+if defined RELEASE_OK echo  Release de GitHub: el .zip y su .sha256 en %RELEASE_DIR% ^(sin DLL de Dahua^)
 echo.
 echo  Otros formatos del portable (carpeta o .zip): python tools\generar_portable.py
 echo  bin\lanzador_portable.bin NO es un programa: es la pieza del portable de un solo .exe.

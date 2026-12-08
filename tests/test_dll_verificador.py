@@ -25,6 +25,9 @@ class Armar(unittest.TestCase):
         self.sdk = os.path.join(self.dir, "Libs", "win64")
         for n in set(dv.NETCLIENT) | set(dv.RAIZ) | {"IvsDrawer.dll", "StreamConvertor.dll"}:
             escribir(os.path.join(self.sdk, n), n)
+        # El módulo de Python, en la carpeta del paquete (la de encima de Libs\win64).
+        for n in dv.PAQUETE_PY + ("__init__otro.txt",):
+            escribir(os.path.join(self.dir, n), "py " + n)
         self.runtimes = os.path.join(self.dir, "python")
         for n in dv.RUNTIMES:
             escribir(os.path.join(self.runtimes, n), n)
@@ -37,11 +40,21 @@ class Armar(unittest.TestCase):
         hay = sorted(os.listdir(self.destino))
         self.assertEqual(sorted(os.listdir(os.path.join(self.destino, "netclient"))),
                          sorted(dv.NETCLIENT))
-        self.assertEqual(set(hay) - {"netclient"}, set(dv.RAIZ) | set(dv.RUNTIMES))
+        self.assertEqual(set(hay) - {"netclient", "python"}, set(dv.RAIZ) | set(dv.RUNTIMES))
         self.assertNotIn("7z.dll", hay)
         with open(os.path.join(self.destino, "netclient", "dhnetsdk.dll"),
                   encoding="utf-8") as f:
             self.assertEqual(f.read(), "dhnetsdk.dll")   # la del SDK
+        # el módulo de Python del NetSDK, solo sus .py, en python\NetSDK
+        self.assertEqual(sorted(os.listdir(os.path.join(self.destino, "python", "NetSDK"))),
+                         sorted(dv.PAQUETE_PY))
+
+    def test_sin_modulo_python_avisa(self):
+        os.remove(os.path.join(self.dir, "SDK_Enum.py"))
+        avisos = []
+        faltan = dv.armar(self.sdk, self.destino, [self.runtimes], avisar=avisos.append)
+        self.assertEqual(faltan, [os.path.join("python", "NetSDK", "SDK_Enum.py")])
+        self.assertTrue(avisos)
 
     def test_sin_sdk_falla(self):
         with self.assertRaises(ValueError):
@@ -143,6 +156,8 @@ class Armar(unittest.TestCase):
         self.assertIn(r'python tools\dll_verificador.py "dist\VerificadorDahua\verificador\dll"',
                       texto)
         self.assertIn("NetSDK-software-libre.txt", texto)
+        # El módulo de Python de Dahua no va dentro del .exe: lo carga de dll\python.
+        self.assertIn("--exclude-module NetSDK ", texto)
 
 
 if __name__ == "__main__":

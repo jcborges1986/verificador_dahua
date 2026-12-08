@@ -15,7 +15,10 @@ Qué va:
 - dll\\: P2PDll, SIPClient, dslalien, p35114_sdk (login P2P del NetSDK), avnetsdk,
   play, RenderEngine, Infra, ImageAlg, libeay32/ssleay32 y los certificados del SDK;
 - msvcp140, vcruntime140 y vcruntime140_1 (Visual C++ 2015-2022, redistribuibles de
-  Microsoft): los piden SIPClient, dslalien y p35114_sdk.
+  Microsoft): los piden SIPClient, dslalien y p35114_sdk;
+- dll\\python\\NetSDK: los .py del módulo NetSDK de Python (NetSDK, SDK_Callback,
+  SDK_Enum, SDK_Struct). El verificador compilado no lo lleva dentro (es de Dahua;
+  build.bat lo excluye) y lo carga de aquí (sdk_dahua.preparar_paquete).
 
 Lo que el paquete instalado no trae (algunas versiones del .whl no llevan las DLL de
 soporte P2P ni los certificados) se toma, solo si falta, de sdk_extra\\ del repo (no se
@@ -33,6 +36,8 @@ RAIZ = ("P2PDll.dll", "SIPClient.dll", "dslalien.dll", "p35114_sdk.dll", "avnets
 # Imprescindibles: sin ellas no hay NetSDK. El resto, si falta, se avisa y se sigue.
 OBLIGATORIAS = NETCLIENT
 RUNTIMES = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+# Los .py del módulo NetSDK (los mismos que saca sdk_dahua.py del .whl).
+PAQUETE_PY = ("NetSDK.py", "SDK_Callback.py", "SDK_Enum.py", "SDK_Struct.py")
 
 
 def carpeta_sdk():
@@ -106,6 +111,16 @@ def armar(sdk, destino, sitios_runtime, avisar=print, extras=()):
             shutil.copy2(o, os.path.join(destino, n))
         else:
             no_estan.append(n)
+    # El módulo de Python: en la carpeta del paquete (sdk es su Libs\win64).
+    paquete = os.path.dirname(os.path.dirname(sdk))
+    carpeta_py = os.path.join(destino, "python", "NetSDK")
+    for n in PAQUETE_PY:
+        o = os.path.join(paquete, n)
+        if os.path.isfile(o):
+            os.makedirs(carpeta_py, exist_ok=True)
+            shutil.copy2(o, os.path.join(carpeta_py, n))
+        else:
+            no_estan.append(os.path.join("python", "NetSDK", n))
     if de_extra:
         avisar("[i] No venían en el paquete NetSDK instalado; tomadas de la carpeta extra:")
         for n, e in de_extra:

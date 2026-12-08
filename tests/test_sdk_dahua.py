@@ -16,13 +16,16 @@ import sdk_dahua  # noqa: E402
 DLLS = sorted(set(sdk_dahua.NETCLIENT) | set(sdk_dahua.RAIZ) | {"StreamConvertor.dll"})
 
 
-def hacer_zip(ruta, dlls=DLLS, extra_whl=None, con_whl=True):
-    """Un .zip con la forma del oficial: carpeta/dist/NetSDK-...whl con NetSDK/Libs/win64."""
+def hacer_zip(ruta, dlls=DLLS, extra_whl=None, con_whl=True, modulos=sdk_dahua.PAQUETE_PY):
+    """Un .zip con la forma del oficial: carpeta/dist/NetSDK-...whl con NetSDK/Libs/win64
+    y los .py del módulo en NetSDK/."""
     whl = io.BytesIO()
     with zipfile.ZipFile(whl, "w") as w:
         for n in dlls:
             w.writestr(f"NetSDK/Libs/win64/{n}", f"contenido {n}")
-        w.writestr("NetSDK/NetSDK.py", "# wrapper")
+        for n in modulos:
+            w.writestr(f"NetSDK/{n}", f"# {n}")
+        w.writestr("NetSDK/Demo/demo.py", "# no va")
         for nombre, datos in (extra_whl or {}).items():
             w.writestr(nombre, datos)
     with zipfile.ZipFile(ruta, "w") as z:
@@ -66,8 +69,22 @@ class TestInstalar(Base):
         self.assertFalse([a for a in todos if a.endswith("malo.dll")])
         self.assertTrue(os.path.isfile(os.path.join(self.dll, sdk_dahua.AVISOS_LIBRES)))
         self.assertTrue(os.path.isfile(os.path.join(self.dll, sdk_dahua.ORIGEN)))
+        # El módulo de Python: solo sus .py de la raíz del paquete, en python\NetSDK
+        carpeta_py = os.path.join(self.dll, "python", "NetSDK")
+        self.assertEqual(sorted(os.listdir(carpeta_py)), sorted(sdk_dahua.PAQUETE_PY))
+        with open(os.path.join(carpeta_py, "SDK_Struct.py")) as f:
+            self.assertEqual(f.read(), "# SDK_Struct.py")
+        self.assertTrue(sdk_dahua.paquete_en_dll(self.dll))
         # Sin restos de la carpeta temporal
         self.assertFalse([d for d in os.listdir(self.dll) if d.startswith(".sdk_")])
+
+    def test_sin_modulo_python_no_toca_nada(self):
+        hacer_zip(self.zip, modulos=("NetSDK.py",))
+        with self.assertRaises(ValueError) as e:
+            sdk_dahua.instalar_zip(self.zip, self.dll)
+        self.assertIn("SDK_Struct.py", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.dll, "netclient")))
+        self.assertFalse(sdk_dahua.paquete_en_dll(self.dll))
 
     def test_zip_incompleto_no_toca_nada(self):
         hacer_zip(self.zip, dlls=["avnetsdk.dll", "play.dll"])
@@ -190,12 +207,92 @@ class TestAsegurar(Base):
             sdk_dahua.relanzar_si_hace_falta(True)
         call.assert_not_called()
 
+    def test_compilado_relanza_con_sus_argumentos(self):
+        """Compilado, tras bajar el módulo a dll\\python se vuelve a abrir el .exe (sin
+        repetir el propio .exe como argumento)."""
+        entorno = {k: v for k, v in os.environ.items() if k != "DAHUA_RELANZADO_SDK"}
+        with mock.patch.object(sdk_dahua, "paquete_python_instalado", return_value=True), \
+                mock.patch.object(sdk_dahua.subprocess, "call", return_value=0) as call, \
+                mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "argv", ["C:\\v\\VerificadorDahua.exe", "--consola"]), \
+                mock.patch.dict(os.environ, entorno, clear=True):
+            with self.assertRaises(SystemExit):
+                sdk_dahua.relanzar_si_hace_falta(True, self.dll)
+        self.assertEqual(call.call_args[0][0], [sys.executable, "--consola"])
+        self.assertEqual(call.call_args[1]["env"]["DAHUA_RELANZADO_SDK"], "1")
+
+    def test_con_el_paquete_cargado_no_relanza(self):
+        with mock.patch.object(sdk_dahua.subprocess, "call") as call:
+            sdk_dahua.relanzar_si_hace_falta(False, self.dll)
+        call.assert_not_called()
+
     def test_instalar_sdk_desde_argumentos(self):
         with mock.patch.object(sdk_dahua, "main", return_value=0) as main:
             sdk_dahua.desde_argumentos(["--instalar-sdk", "C:\\x.zip"])
             main.assert_called_with(["--zip", "C:\\x.zip"])
             sdk_dahua.desde_argumentos(["--instalar-sdk"])
             main.assert_called_with([])
+
+
+class TestModuloPython(Base):
+    """Compilado, el módulo NetSDK no va dentro del .exe: se carga de dll\\python."""
+    def setUp(self):
+        super().setUp()
+        self.ruta = os.path.abspath(os.path.join(self.dll, sdk_dahua.CARPETA_PY))
+        self.addCleanup(lambda: self.ruta in sys.path and sys.path.remove(self.ruta))
+
+    def _instalar_modulo_real(self):
+        """Un módulo NetSDK importable de verdad en dll\\python\\NetSDK."""
+        carpeta = os.path.join(self.ruta, "NetSDK")
+        os.makedirs(carpeta)
+        for n in sdk_dahua.PAQUETE_PY:
+            with open(os.path.join(carpeta, n), "w") as f:
+                f.write("VALOR = 1\n")
+
+    def test_desde_el_codigo_no_toca_sys_path(self):
+        self._instalar_modulo_real()
+        self.assertFalse(sdk_dahua.preparar_paquete(self.dll))
+        self.assertNotIn(self.ruta, sys.path)
+
+    def test_compilado_sin_modulo_no_toca_sys_path(self):
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.assertFalse(sdk_dahua.preparar_paquete(self.dll))
+        self.assertNotIn(self.ruta, sys.path)
+
+    def test_compilado_lo_pone_al_final_de_sys_path_una_vez(self):
+        self._instalar_modulo_real()
+        with mock.patch.object(sys, "frozen", True, create=True):
+            self.assertTrue(sdk_dahua.preparar_paquete(self.dll))
+            self.assertTrue(sdk_dahua.preparar_paquete(self.dll))
+        self.assertEqual(sys.path.count(self.ruta), 1)
+        self.assertEqual(sys.path[-1], self.ruta)
+
+    def test_compilado_lo_encuentra_en_dll(self):
+        self._instalar_modulo_real()
+        encontrado = mock.Mock()
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch("importlib.util.find_spec", return_value=encontrado) as find:
+            self.assertTrue(sdk_dahua.paquete_python_instalado(self.dll))
+        find.assert_called_once_with("NetSDK.NetSDK")
+        self.assertIn(self.ruta, sys.path)
+
+    def test_compilado_sin_modulo_pide_descargar(self):
+        """Una dll de antes (con las DLL pero sin python\\NetSDK): asegurar pregunta."""
+        hacer_zip(self.zip)
+        sdk_dahua.instalar_zip(self.zip, self.dll)
+        shutil.rmtree(os.path.join(self.dll, "python"))
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch("importlib.util.find_spec", return_value=None), \
+                mock.patch.object(sdk_dahua, "obtener", return_value=(True, "ok")) as obtener, \
+                mock.patch("builtins.print"):
+            self.assertTrue(sdk_dahua.asegurar(self.dll, preguntar=lambda p: "S"))
+        obtener.assert_called_once()
+
+    def test_verificador_lo_prepara_antes_de_netsd(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "verificador.py"), encoding="utf-8") as f:
+            texto = f.read()
+        self.assertLess(texto.index("sdk_dahua.preparar_paquete()"), texto.index("import netsd"))
 
 
 if __name__ == "__main__":

@@ -4,9 +4,13 @@ Las DLL del NetSDK son de Dahua Technology y no se pueden repartir en este repos
 (no son software libre). Por eso el programa, al arrancar, mira si están en dll\\; si
 faltan, avisa de que va a bajar el NetSDK oficial de la web de Dahua (con su propia
 licencia, aparte de la GPL de este programa), pide aceptarlo, lo descarga, comprueba su
-huella SHA-256 y saca SOLO las DLL que hacen falta a dll\\ y dll\\netclient\\. Si algo
-falla (Dahua cambió el enlace, pide registro, no hay internet...), explica cómo hacerlo
-a mano.
+huella SHA-256 y saca SOLO las DLL que hacen falta a dll\\ y dll\\netclient\\, y el
+módulo de Python del NetSDK (sus .py) a dll\\python\\NetSDK\\. Si algo falla (Dahua
+cambió el enlace, pide registro, no hay internet...), explica cómo hacerlo a mano.
+
+El módulo de Python también es de Dahua: el verificador compilado no lo lleva dentro
+(build.bat lo excluye) y lo carga de dll\\python (preparar_paquete, antes de importar
+netsd).
 
 Lo mismo desde la línea de comandos (para quien compila; también instala el paquete
 NetSDK de Python, que hace falta para ejecutar desde el código y para compilar):
@@ -54,6 +58,10 @@ NETCLIENT = ("dhnetsdk.dll", "dhconfigsdk.dll", "RenderEngine.dll", "Infra.dll",
              "ImageAlg.dll", "play.dll")
 RAIZ = ("avnetsdk.dll", "play.dll", "RenderEngine.dll", "Infra.dll", "ImageAlg.dll",
         "libeay32.dll", "ssleay32.dll")
+# El módulo de Python del NetSDK (paquete sin __init__.py): sus .py van a
+# dll\python\NetSDK\ para el programa compilado, que no lo lleva dentro.
+PAQUETE_PY = ("NetSDK.py", "SDK_Callback.py", "SDK_Enum.py", "SDK_Struct.py")
+CARPETA_PY = "python"
 AVISOS_LIBRES = "NetSDK-software-libre.txt"     # avisos de software libre del SDK
 ORIGEN = "NETSDK_ORIGEN.txt"                    # de dónde salieron las DLL
 
@@ -81,13 +89,43 @@ def faltan(carpeta_dll):
             if not os.path.isfile(os.path.join(carpeta_dll, "netclient", n))]
 
 
-def paquete_python_instalado():
-    """¿Se puede importar el paquete NetSDK de Python? (Compilado ya va dentro.)"""
+def paquete_en_dll(carpeta_dll):
+    """¿Están los .py del módulo NetSDK en carpeta_dll\\python\\NetSDK?"""
+    return all(os.path.isfile(os.path.join(carpeta_dll, CARPETA_PY, "NetSDK", n))
+               for n in PAQUETE_PY)
+
+
+def preparar_paquete(carpeta_dll=None):
+    """Compilado: si el módulo NetSDK está en dll\\python, añade esa carpeta a sys.path
+    (al final: si el .exe lo llevara dentro, manda el de dentro). Hay que llamarlo
+    ANTES de importar netsd. Desde el código no hace nada (usa el paquete instalado).
+    True si la añadió (o ya estaba)."""
+    if not getattr(sys, "frozen", False):
+        return False
+    carpeta_dll = carpeta_dll or os.path.join(carpeta_programa(), "dll")
+    if not paquete_en_dll(carpeta_dll):
+        return False
+    ruta = os.path.abspath(os.path.join(carpeta_dll, CARPETA_PY))
+    if ruta not in sys.path:
+        sys.path.append(ruta)
+        # El código de Dahua tiene «\G», «\d»... en cadenas normales: al compilarlo
+        # desde los .py, Python avisa (SyntaxWarning) en la consola del programa.
+        import warnings
+        warnings.filterwarnings("ignore", message=r"(?s).*invalid escape sequence",
+                                category=SyntaxWarning)
+    return True
+
+
+def paquete_python_instalado(carpeta_dll=None):
+    """¿Se puede importar el módulo NetSDK de Python? Compilado: el de dentro del .exe
+    (si lo lleva) o el de dll\\python; desde el código: el paquete instalado."""
     if getattr(sys, "frozen", False):
-        return True
+        preparar_paquete(carpeta_dll)
     try:
         import importlib.util
-        return importlib.util.find_spec("NetSDK") is not None
+        # NetSDK.NetSDK y no NetSDK: el paquete no tiene __init__.py y cualquier
+        # carpeta «NetSDK» en sys.path pasaría por él.
+        return importlib.util.find_spec("NetSDK.NetSDK") is not None
     except Exception:
         return False
 
@@ -102,8 +140,8 @@ def texto_licencia():
         "Si aceptas, se descarga ahora el NetSDK oficial directamente de la web de Dahua:\n"
         f"{URL_SDK}\n"
         f"(unos {TAMANO_SDK // (1024 * 1024)} MB), se comprueba que es exactamente el "
-        "paquete esperado (huella SHA-256) y se copian solo sus DLL en la carpeta dll "
-        "del programa.\n\n"
+        "paquete esperado (huella SHA-256) y se copian solo sus DLL y su módulo de "
+        "Python en la carpeta dll del programa.\n\n"
         "Al aceptar, aceptas también las condiciones de uso de Dahua para su SDK. "
         "¿Descargar el NetSDK de Dahua?")
 
@@ -123,7 +161,9 @@ def texto_manual(carpeta_dll, motivo=""):
         "   o saca del .zip el .whl, y de él las DLL de NetSDK\\Libs\\win64: "
         f"{', '.join(NETCLIENT)} van en\n"
         f"   {os.path.join(carpeta_dll, 'netclient')}\n"
-        f"   y {', '.join(n for n in RAIZ if n not in NETCLIENT)} en {carpeta_dll}")
+        f"   y {', '.join(n for n in RAIZ if n not in NETCLIENT)} en {carpeta_dll};\n"
+        f"   y del .whl también {', '.join(PAQUETE_PY)} (carpeta NetSDK) en\n"
+        f"   {os.path.join(carpeta_dll, CARPETA_PY, 'NetSDK')}")
 
 
 # --- Descargar y verificar -----------------------------------------------------------
@@ -186,14 +226,20 @@ def _abrir_whl(zip_sdk):
 
 def instalar_zip(zip_sdk, carpeta_dll, huella=None):
     """Saca del .zip oficial SOLO las DLL de NETCLIENT y RAIZ (por nombre, nunca con la
-    ruta que traiga el archivo) a carpeta_dll\\netclient y carpeta_dll. Primero en una
-    carpeta temporal al lado; solo si está todo, se pasan a su sitio.
+    ruta que traiga el archivo) a carpeta_dll\\netclient y carpeta_dll, y los .py de
+    PAQUETE_PY a carpeta_dll\\python\\NetSDK. Primero en una carpeta temporal al lado;
+    solo si está todo, se pasan a su sitio.
     Devuelve (nombre del .whl, bytes del .whl). ValueError/OSError si falla."""
     nombre_whl, datos_whl, avisos = _abrir_whl(zip_sdk)
     with zipfile.ZipFile(io.BytesIO(datos_whl)) as w:
         libs = {n.rsplit("/", 1)[-1].lower(): n for n in w.namelist()
                 if n.lower().startswith("netsdk/libs/win64/") and n.lower().endswith(".dll")}
-        faltan_en_zip = [n for n in NETCLIENT if n.lower() not in libs]
+        # Solo los .py de la raíz del paquete (NetSDK/xxx.py), por nombre.
+        modulos = {n.split("/", 1)[1].lower(): n for n in w.namelist()
+                   if n.lower().startswith("netsdk/") and n.count("/") == 1
+                   and n.lower().endswith(".py")}
+        faltan_en_zip = ([n for n in NETCLIENT if n.lower() not in libs]
+                         + [n for n in PAQUETE_PY if n.lower() not in modulos])
         if faltan_en_zip:
             raise ValueError(f"al paquete le faltan: {', '.join(faltan_en_zip)}")
         os.makedirs(carpeta_dll, exist_ok=True)
@@ -207,19 +253,23 @@ def instalar_zip(zip_sdk, carpeta_dll, huella=None):
                 if n.lower() in libs:
                     with open(os.path.join(tmp, n), "wb") as f:
                         f.write(w.read(libs[n.lower()]))
+            os.makedirs(os.path.join(tmp, CARPETA_PY, "NetSDK"))
+            for n in PAQUETE_PY:
+                with open(os.path.join(tmp, CARPETA_PY, "NetSDK", n), "wb") as f:
+                    f.write(w.read(modulos[n.lower()]))
             if avisos:
                 with open(os.path.join(tmp, AVISOS_LIBRES), "wb") as f:
                     f.write(avisos)
             with open(os.path.join(tmp, ORIGEN), "w", encoding="utf-8") as f:
-                f.write("DLL del NetSDK de Dahua Technology (no son parte de este programa "
-                        "ni de su licencia GPL).\n"
+                f.write("DLL y módulo de Python (python\\NetSDK) del NetSDK de Dahua "
+                        "Technology (no son parte de este programa ni de su licencia GPL).\n"
                         f"Paquete: {VERSION_SDK}\nDescargado de: {URL_SDK}\n"
                         f"SHA-256 del .zip: {huella or sha256_archivo(zip_sdk)}\n"
                         f"Instalado: {datetime.now():%Y-%m-%d %H:%M}\n")
             # Todo listo: a su sitio.
-            os.makedirs(os.path.join(carpeta_dll, "netclient"), exist_ok=True)
             for raiz, _, archivos in os.walk(tmp):
                 rel = os.path.relpath(raiz, tmp)
+                os.makedirs(os.path.normpath(os.path.join(carpeta_dll, rel)), exist_ok=True)
                 for a in archivos:
                     destino = os.path.normpath(os.path.join(carpeta_dll, rel, a))
                     os.replace(os.path.join(raiz, a), destino)
@@ -295,7 +345,7 @@ def asegurar(carpeta_dll=None, ventana=False, preguntar=None):
     programa sigue: sin el SDK, lo que lo necesita avisará al usarlo). 'ventana': con
     cuadros de Tk en vez de la consola."""
     carpeta_dll = carpeta_dll or os.path.join(carpeta_programa(), "dll")
-    if not faltan(carpeta_dll) and paquete_python_instalado():
+    if not faltan(carpeta_dll) and paquete_python_instalado(carpeta_dll):
         return True
     if os.environ.get("DAHUA_SIN_DESCARGA_SDK") == "1":
         return False
@@ -397,22 +447,24 @@ def _asegurar_ventana(carpeta_dll, raiz):
         raiz.destroy()
 
 
-def relanzar_si_hace_falta(antes_sin_paquete):
-    """Desde el código: si el paquete NetSDK de Python no estaba al importar el programa
-    y ahora sí, el programa ya cargó sin él; se vuelve a abrir (una sola vez) para que
-    lo use."""
-    if (antes_sin_paquete and not getattr(sys, "frozen", False)
-            and os.environ.get("DAHUA_RELANZADO_SDK") != "1" and paquete_python_instalado()):
+def relanzar_si_hace_falta(antes_sin_paquete, carpeta_dll=None):
+    """Si el módulo NetSDK de Python no estaba al importar el programa y ahora sí
+    (desde el código: pip install; compilado: dll\\python), el programa ya cargó sin
+    él; se vuelve a abrir (una sola vez) para que lo use."""
+    if (antes_sin_paquete and os.environ.get("DAHUA_RELANZADO_SDK") != "1"
+            and paquete_python_instalado(carpeta_dll)):
         entorno = dict(os.environ, DAHUA_RELANZADO_SDK="1")
-        sys.exit(subprocess.call([sys.executable] + sys.argv, env=entorno))
+        orden = [sys.executable] + (sys.argv[1:] if getattr(sys, "frozen", False)
+                                    else sys.argv)
+        sys.exit(subprocess.call(orden, env=entorno))
 
 
 def al_arrancar(carpeta_dll, ventana, paquete_cargado):
     """Lo que hacen el Auditor y el Verificador al arrancar (modo interactivo): asegurar
-    el NetSDK y, si se acaba de instalar el paquete de Python, volver a abrirse."""
+    el NetSDK y, si se acaba de instalar el módulo de Python, volver a abrirse."""
     try:
         asegurar(carpeta_dll, ventana=ventana)
-        relanzar_si_hace_falta(not paquete_cargado)
+        relanzar_si_hace_falta(not paquete_cargado, carpeta_dll)
     except SystemExit:
         raise
     except Exception as e:   # nunca impide abrir el programa
@@ -436,7 +488,8 @@ def main(args=None):
     if a.sin_verificar and not a.zip:
         p.error("--sin-verificar solo vale con --zip")
     carpeta_dll = os.path.abspath(a.dll or os.path.join(carpeta_programa(), "dll"))
-    if not a.forzar and not faltan(carpeta_dll) and (a.sin_pip or paquete_python_instalado()):
+    if not a.forzar and not faltan(carpeta_dll) and (a.sin_pip
+                                                     or paquete_python_instalado(carpeta_dll)):
         print(_t(f"[i] El NetSDK ya está en {carpeta_dll} (usa --forzar para reinstalarlo)."))
         return 0
     if not a.zip:

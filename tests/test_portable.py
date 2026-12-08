@@ -816,6 +816,92 @@ class GenerarPortableExeSinPreguntar(Base):
         self.assertLess(bat.index("generar_portable.py --exe"), bat.rindex("call :restaurar_datos"))
 
 
+class GenerarRelease(Base):
+    """tools\\generar_portable.py --release: el .zip para GitHub, sin las DLL de Dahua."""
+    def setUp(self):
+        super().setUp()
+        self.gp = _cargar_generar_portable()
+        self.origen = os.path.join(self.dir, "dist", "VerificadorDahua")
+        for r in ("verificador/VerificadorDahua.exe", "verificador/_internal/a.pyd",
+                  "verificador/dll/netclient/dhnetsdk.dll", "verificador/dll/msvcp140.dll",
+                  "verificador/licencias/TERCEROS.txt", "bin/dh-fwd.exe", "cve_dahua.json",
+                  "verificador/reportes/cliente.csv", "verificador/datos_pc/config.json",
+                  "verificador/logs/v.log", "reportes/r.csv", "logs/l.log"):
+            escribir(os.path.join(self.origen, r))
+        self.salida = os.path.join(self.dir, "dist", "Release")
+        self.parche = mock.patch.object(portable, "ruta_manual_proyecto", return_value=None)
+        self.parche.start()
+        self.addCleanup(self.parche.stop)
+
+    def _ejecutar(self, *args):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", err), \
+                mock.patch.object(self.gp, "datetime") as dt:
+            dt.now.return_value = AHORA
+            codigo = self.gp.main(["--release", self.salida, "--origen", self.origen, *args])
+        return codigo, err.getvalue()
+
+    def _zip(self, nombre="VerificadorDahua_20261125.zip"):
+        return os.path.join(self.salida, nombre)
+
+    def test_zip_sin_dll_de_dahua_ni_datos(self):
+        self.assertEqual(self._ejecutar(), (0, ""))
+        with zipfile.ZipFile(self._zip()) as z:
+            nombres = z.namelist()
+            datos = json.loads(z.read("VerificadorDahua_20261125/" + netsd.ARCHIVO_PORTABLE))
+            leeme = z.read("VerificadorDahua_20261125/LEEME.txt").decode("utf-8-sig")
+        self.assertIn("VerificadorDahua_20261125/VerificadorDahua.exe", nombres)
+        self.assertIn("VerificadorDahua_20261125/bin/dh-fwd.exe", nombres)
+        self.assertIn("VerificadorDahua_20261125/licencias/TERCEROS.txt", nombres)
+        for prohibido in ("/dll/", ".dll", "reportes", "datos_pc", "logs"):
+            self.assertFalse(any(prohibido in n for n in nombres), prohibido)
+        self.assertFalse(datos["cifrar_informes"])
+        self.assertIn("--instalar-sdk", leeme)
+        # solo quedan el .zip y su huella: la carpeta intermedia se borra
+        self.assertEqual(sorted(os.listdir(self.salida)),
+                         ["VerificadorDahua_20261125.zip", "VerificadorDahua_20261125.zip.sha256"])
+        self.assertEqual(portable.leer_huella(self._zip() + ".sha256"),
+                         portable.sha256_de(self._zip()))
+        # la compilación no pierde su dll (el portable para el USB la sigue llevando)
+        self.assertTrue(os.path.isfile(os.path.join(
+            self.origen, "verificador", "dll", "netclient", "dhnetsdk.dll")))
+
+    def test_no_pisa_un_zip_anterior(self):
+        escribir(self._zip(), "zip viejo")
+        self.assertEqual(self._ejecutar()[0], 0)
+        with open(self._zip(), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "zip viejo")
+        self.assertTrue(os.path.isfile(self._zip("VerificadorDahua_20261125_2.zip")))
+
+    def test_cifra_solo_si_se_pide(self):
+        escribir(os.path.join(self.origen, "verificador", portable.MARCA_CIFRA))
+        self.assertEqual(self._ejecutar("--cifrar")[0], 0)
+        with zipfile.ZipFile(self._zip()) as z:
+            datos = json.loads(z.read("VerificadorDahua_20261125/" + netsd.ARCHIVO_PORTABLE))
+        self.assertTrue(datos["cifrar_informes"])
+
+    def test_sin_el_programa_falla_con_codigo_1(self):
+        os.remove(os.path.join(self.origen, "verificador", "VerificadorDahua.exe"))
+        codigo, err = self._ejecutar()
+        self.assertEqual(codigo, 1)
+        self.assertIn("[ERROR]", err)
+        self.assertFalse(os.path.exists(self.salida) and os.listdir(self.salida))
+
+    def test_exe_y_release_no_van_juntos(self):
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            with self.assertRaises(SystemExit):
+                self.gp.main(["--exe", "a.exe", "--release", self.salida])
+
+    def test_build_bat_pregunta_antes_de_devolver_los_datos(self):
+        with open(os.path.join(os.path.dirname(portable.__file__), "build.bat"),
+                  encoding="utf-8") as f:
+            bat = f.read()
+        self.assertIn('generar_portable.py --release "%RELEASE_DIR%"', bat)
+        self.assertLess(bat.index("choice /C SN"), bat.index("generar_portable.py --release"))
+        self.assertLess(bat.index("generar_portable.py --release"),
+                        bat.rindex("call :restaurar_datos"))
+
+
 class DatosJuntoAlExe(Base):
     def test_reportes_logs_y_cve_junto_al_exe(self):
         programa, usb = os.path.join(self.dir, "temp"), os.path.join(self.dir, "USB")

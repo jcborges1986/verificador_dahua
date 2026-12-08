@@ -116,9 +116,11 @@ def _fuente(origen, nombre):
     return os.path.join(origen, nombre)
 
 
-def faltan_en_origen(origen):
-    """Lo imprescindible que no está en origen (lista vacía si está todo)."""
-    return [n for n in OBLIGATORIAS if not os.path.exists(os.path.join(origen, n))]
+def faltan_en_origen(origen, sin_sdk=False):
+    """Lo imprescindible que no está en origen (lista vacía si está todo). Con
+    'sin_sdk' la carpeta dll no hace falta (el portable no la lleva)."""
+    return [n for n in OBLIGATORIAS if not os.path.exists(os.path.join(origen, n))
+            and not (sin_sdk and os.path.basename(n) == "dll")]
 
 
 def carpeta_libre(ruta):
@@ -156,7 +158,20 @@ def _tamano(ruta):
     return total
 
 
-def _texto_leeme(version, fecha):
+TEXTO_SIN_SDK = """
+Este paquete NO lleva las DLL del NetSDK de Dahua (son de Dahua Technology y no se
+pueden repartir aquí). La primera vez que se abre, el verificador avisa, pide aceptar la
+licencia de Dahua y descarga el NetSDK oficial de su web (hace falta Internet esa vez);
+comprueba su huella SHA-256 y deja las DLL en la carpeta dll. Desde ahí funciona sin
+Internet. A mano: VerificadorDahua.exe --instalar-sdk
+"""
+
+
+def _texto_leeme(version, fecha, sin_sdk=False):
+    return _texto_leeme_base(version, fecha) + (TEXTO_SIN_SDK if sin_sdk else "")
+
+
+def _texto_leeme_base(version, fecha):
     return f"""VERIFICADOR DE VULNERABILIDADES DAHUA (portable)
 Versión {version}, preparado el {fecha:%d/%m/%Y %H:%M}.
 
@@ -195,12 +210,15 @@ el acceso a la red (sin eso no ve los equipos de la red local).
 """
 
 
-def generar_portable(origen, destino, comprimir=False, ahora=None, avisar=print, cifrar=True):
+def generar_portable(origen, destino, comprimir=False, ahora=None, avisar=print, cifrar=True,
+                     sin_sdk=False):
     """Crea el portable en 'destino' (una carpeta nueva o vacía) con lo de 'origen'.
     Devuelve (destino, ruta_zip o None, bytes de la carpeta). ValueError si el
     origen no sirve o el destino está dentro del origen. 'cifrar': si el verificador
-    cifra los informes al cerrarse (cuando se compiló con la clave; portable.json)."""
-    faltan = faltan_en_origen(origen)
+    cifra los informes al cerrarse (cuando se compiló con la clave; portable.json).
+    'sin_sdk': sin la carpeta dll (las DLL de Dahua no se reparten; el verificador
+    baja el NetSDK oficial la primera vez, sdk_dahua.py). Para la Release de GitHub."""
+    faltan = faltan_en_origen(origen, sin_sdk)
     if faltan:
         raise ValueError(f"en {origen} falta: {', '.join(faltan)} (compila con build.bat)")
     if _dentro_de(destino, origen):
@@ -210,6 +228,9 @@ def generar_portable(origen, destino, comprimir=False, ahora=None, avisar=print,
     ahora = ahora or datetime.now()
     os.makedirs(destino, exist_ok=True)
     for nombre in ENTRADAS:
+        if sin_sdk and nombre == "dll":
+            avisar("[i] Sin la carpeta dll: el NetSDK de Dahua se descarga al abrirlo.")
+            continue
         o, d = _fuente(origen, nombre), os.path.join(destino, nombre)
         if nombre == MANUAL and not os.path.exists(o):
             o = ruta_manual_proyecto()   # compilado antes de que build.bat lo copiara
@@ -243,7 +264,7 @@ def generar_portable(origen, destino, comprimir=False, ahora=None, avisar=print,
                    "version": version, "cifrar_informes": bool(cifrar)}, f,
                   ensure_ascii=False, indent=1)
     with open(os.path.join(destino, "LEEME.txt"), "w", encoding="utf-8-sig") as f:
-        f.write(_texto_leeme(version, ahora))
+        f.write(_texto_leeme(version, ahora, sin_sdk))
     avisar("[i] Calculando las huellas SHA-256 (HUELLAS.sha256)...")
     escribir_huellas_carpeta(destino)
     zip_ruta = None
