@@ -15,8 +15,9 @@ jobs:
     # no gaste horas de minutos de Actions: el 08/12/2026 seis ejecuciones se colgaron así.
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # v7 de las dos: usan Node.js 24 (las v4/v5 eran de Node.js 20, obsoleto).
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Dependencias
