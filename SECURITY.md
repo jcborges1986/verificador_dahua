@@ -44,7 +44,8 @@ debe):
   cita en la corrección.
 
 Los fallos **de los equipos Dahua** (cámaras, grabadores, firmware) no son de este
-proyecto: avisa a Dahua por su programa de ciberseguridad (PSIRT). Si afectan a cómo los
+proyecto: avisa a Dahua por su programa de ciberseguridad
+([Dahua PSIRT](https://www.dahuatech.com/about-dahua/trust-center/dahua-psirt)). Si afectan a cómo los
 detecta el Verificador (una CVE que falta o que sale de más), sí puedes abrir un issue
 normal.
 
@@ -64,4 +65,4 @@ not responsible for misuse. Reports contain sensitive client data: store them ca
 **Security → Report a vulnerability** (GitHub private reporting) or the e-mail shown in
 the program's "About" window. Include version, steps to reproduce and impact, without
 real client data or passwords. Vulnerabilities in Dahua devices themselves should be
-reported to Dahua's PSIRT.
+reported to [Dahua's PSIRT](https://www.dahuatech.com/about-dahua/trust-center/dahua-psirt).

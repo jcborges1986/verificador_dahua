@@ -1,0 +1,10 @@
+# Avisa con un pull request cuando salga otra versión de las acciones del workflow
+# (checkout, setup-python...). Así no se queda una versión obsoleta sin enterarse.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "Actions"

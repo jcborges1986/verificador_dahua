@@ -1,0 +1,49 @@
+name: CVE que falta o sobra / Missing or wrong CVE
+description: Una vulnerabilidad que no sale, o que sale en un equipo al que no afecta / A CVE not detected, or reported for a device it doesn't affect
+labels: ["cve"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes, actualiza la lista (menú «Actualizar la lista de vulnerabilidades» o
+        `python tools\actualizar_cve.py`) y comprueba si sigue pasando. **Sin números de
+        serie ni IP reales.**
+
+        *First update the CVE list and check again. No real serial numbers or IPs.*
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Qué pasa / What's wrong
+      options:
+        - Falta una CVE que afecta al equipo / A CVE that affects the device is missing
+        - Sale una CVE que no le afecta / A CVE is reported that doesn't apply
+    validations:
+      required: true
+  - type: input
+    id: cve
+    attributes:
+      label: CVE
+      placeholder: "CVE-2021-33044"
+    validations:
+      required: true
+  - type: input
+    id: modelo
+    attributes:
+      label: Modelo / Model
+      placeholder: "DH-XVR5104H-X1"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware (con su fecha de build) / Firmware (with build date)
+      placeholder: "4.001.0000000.4.R, build 2019-03-22"
+    validations:
+      required: true
+  - type: textarea
+    id: fuente
+    attributes:
+      label: De dónde sale / Source
+      description: |
+        Aviso de Dahua, NVD u otra fuente que diga qué modelos y versiones afecta.
+        / Dahua advisory, NVD or other source listing affected models and versions.

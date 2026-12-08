@@ -1,5 +1,7 @@
 # Verificador Dahua
 
+*English: [README.en.md](README.en.md)*
+
 Herramienta para **comprobar, sin cambiar nada**, si cámaras, DVR, XVR y NVR Dahua
 tienen vulnerabilidades conocidas o configuraciones peligrosas. Pensada para llevarla en
 un USB a casa del cliente: se abre con doble clic, no se instala y no deja datos en su PC.

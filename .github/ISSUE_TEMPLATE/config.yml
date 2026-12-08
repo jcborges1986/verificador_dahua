@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Fallo de seguridad del Verificador / Security issue in the Verifier
+    url: https://github.com/jcborges1986/verificador_dahua/security/advisories/new
+    about: Avísalo en privado, no en un issue público / Report it privately, not in a public issue.
+  - name: Fallo de un equipo Dahua / Vulnerability in a Dahua device
+    url: https://www.dahuatech.com/about-dahua/trust-center/dahua-psirt
+    about: Los fallos de cámaras y grabadores se avisan a Dahua (PSIRT) / Report device vulnerabilities to Dahua's PSIRT.

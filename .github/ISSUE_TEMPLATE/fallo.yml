@@ -1,0 +1,67 @@
+name: Fallo / Bug
+description: Algo del Verificador no funciona como debería / Something doesn't work as expected
+labels: ["fallo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No pongas datos reales**: ni IP públicas, ni números de serie completos, ni
+        contraseñas, ni nombres de clientes. Cambia los datos por otros de ejemplo
+        (p. ej. `192.168.1.10`, `ABC1234PAZ00000`). Si es un **fallo de seguridad** del
+        Verificador, no lo publiques aquí: mira [SECURITY.md](https://github.com/jcborges1986/verificador_dahua/blob/main/SECURITY.md).
+
+        *Do not include real data (public IPs, full serial numbers, passwords, client
+        names). Security issues: see SECURITY.md instead of opening an issue.*
+  - type: input
+    id: version
+    attributes:
+      label: Versión del Verificador / Verifier version
+      description: La de «Acerca de» o el nombre del .exe / From "About" or the .exe name
+      placeholder: "VerificadorDahua_20261208"
+    validations:
+      required: true
+  - type: dropdown
+    id: como
+    attributes:
+      label: Cómo lo usas / How you run it
+      options:
+        - .exe de un solo archivo / single-file .exe
+        - Carpeta o .zip de la Release / Release folder or .zip
+        - Desde el código (python verificador.py) / From source
+    validations:
+      required: true
+  - type: dropdown
+    id: comprobacion
+    attributes:
+      label: Comprobación / Check
+      options:
+        - Por número de serie / By serial number
+        - Red local / Local network
+        - Auditoría completa con contraseña / Full audit with password
+        - Actualizar CVE / Update CVEs
+        - Otra / Other
+  - type: input
+    id: equipo
+    attributes:
+      label: Equipo / Device
+      description: Modelo y firmware (sin número de serie) / Model and firmware (no serial)
+      placeholder: "DHI-NVR4208-4KS2, 4.001.0000000.4.R"
+  - type: textarea
+    id: que_pasa
+    attributes:
+      label: Qué pasa y qué esperabas / What happens and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo / Steps to reproduce
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro / Log
+      description: |
+        Las líneas del registro donde falla (carpeta `logs\` junto al programa), con los
+        datos reales cambiados. / The relevant log lines (`logs\` folder), with real data
+        replaced.
+      render: text
