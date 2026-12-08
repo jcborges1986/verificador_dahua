@@ -197,7 +197,8 @@ portable inside is opened, it says it is the empty launcher and how to generate 
 portable).
 
 Steps: read-only trimming and internal hashes (`tools/fuente_verificador.py`),
-PyInstaller, the `dll` folder with only the official NetSDK and Microsoft runtimes
+version information of the .exe files (`tools/version_info.py`; the launcher carries the
+same), PyInstaller, the `dll` folder with only the official NetSDK and Microsoft runtimes
 (`tools/dll_verificador.py`), third-party credits and licenses
 (`tools/licencias_terceros.py`) and the single-.exe portable
 (`python tools\generar_portable.py --exe dist\VerificadorDahua.exe`; it encrypts the

@@ -27,10 +27,23 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+
+// Datos de versión del .exe (Propiedades > Detalles): sin ellos sale 0.0.0.0, sin producto
+// ni autor, y los antivirus por aprendizaje automático lo puntúan peor. Los mismos valores
+// que tools/version_info.py (para el .exe de PyInstaller); una prueba lo comprueba.
+[assembly: AssemblyTitle("Verificador Dahua - comprobación de seguridad de equipos Dahua (solo lectura)")]
+[assembly: AssemblyDescription("Verificador Dahua - comprobación de seguridad de equipos Dahua (solo lectura)")]
+[assembly: AssemblyCompany("Juan Borges")]
+[assembly: AssemblyProduct("Verificador Dahua")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 Juan Borges. GPL-3.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyInformationalVersion("1.0.0.0")]
 
 static class Lanzador
 {

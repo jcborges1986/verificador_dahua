@@ -192,6 +192,7 @@ portable para hacer el .exe de un solo archivo (si se abre un lanzador sin el po
 dentro, avisa de que es el lanzador vacío y de cómo generar el portable).
 
 Pasos: recorte de solo lectura y huellas internas (`tools/fuente_verificador.py`),
+datos de versión de los .exe (`tools/version_info.py`; el lanzador lleva los mismos),
 PyInstaller, la carpeta `dll` solo con el NetSDK oficial y los runtimes de Microsoft
 (`tools/dll_verificador.py`), los créditos y licencias de terceros
 (`tools/licencias_terceros.py`) y el portable de un solo .exe
