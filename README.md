@@ -12,7 +12,8 @@ un USB a casa del cliente: se abre con doble clic, no se instala y no deja datos
 
 > **Úsalo solo en equipos que te pertenezcan o con autorización expresa de su dueño.**
 > Para revisar una red local el programa pide escribir `AUTORIZO` y deja anotado quién,
-> para qué cliente y cuándo.
+> para qué cliente y cuándo. Ver [SECURITY.md](SECURITY.md) (uso autorizado y cómo avisar
+> de un fallo de seguridad).
 
 ![Revisión de una red local: semáforo por equipo, CVE y P2P sin contraseña](docs/img/ventana_red_local.png)
 
