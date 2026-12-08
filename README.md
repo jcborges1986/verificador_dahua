@@ -32,6 +32,18 @@ video sin contraseña.
 
 ![Registro en vivo de la revisión](docs/img/registro_en_vivo.png)
 
+**Informe de la auditoría completa con contraseña** (Word y PDF): portada con el nivel de
+riesgo, qué conviene hacer, anexo técnico por equipo, alertas con su solución, qué vería
+un atacante desde el grabador y la imagen de cada cámara.
+
+<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_portada.png" width="32%" alt="Portada y resumen para el cliente"></a>
+<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_alertas.png" width="32%" alt="Alertas de seguridad"></a>
+<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_atacante.png" width="32%" alt="Qué vería un atacante e imagen de cada cámara"></a>
+
+[Informe de ejemplo completo (PDF, 8 páginas)](docs/ejemplo/Informe_ejemplo.pdf): un NVR
+inventado, con imágenes de cámara dibujadas (no son fotos de ningún sitio); se genera con [`tools/informe_ejemplo.py`](tools/informe_ejemplo.py), con las
+mismas funciones que una auditoría real.
+
 ---
 
 ## Qué hace
