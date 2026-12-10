@@ -2963,5 +2963,6 @@
 "IP pública: lo que se ve desde internet": "Public IP: what is seen from the internet",
 "IP de red local": "Local network IP",
 "Puertos:": "Ports:",
-"Sin contraseña no se ve el firmware (ni sus CVE), los usuarios ni las contraseñas débiles: «Auditoría completa con contraseña».": "Without a password you cannot see the firmware (or its CVEs), the users or weak passwords: «Full audit with password»."
+"Sin contraseña no se ve el firmware (ni sus CVE), los usuarios ni las contraseñas débiles: «Auditoría completa con contraseña».": "Without a password you cannot see the firmware (or its CVEs), the users or weak passwords: «Full audit with password».",
+"Dahua (su web)": "Dahua (its web interface)"
 }

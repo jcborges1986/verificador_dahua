@@ -165,6 +165,41 @@ class IpPublica(Base):
                          ("PEDRO", "CLIENTE X", "2026-12-10 10:00:00"))
         self.assertIn("LOGIN DEL EQUIPO ABIERTO", fila["hallazgos"])
 
+    def test_web_solo_en_https_serie_del_certificado(self):
+        """Visto real 10/12/2026: web solo en el 443, sin serie en el 401 y la serie en
+        el certificado de fábrica. Antes: «Probable Dahua», sin P2P y la lista entera de
+        los ~100 puertos sin respuesta."""
+        self.red_simulada({PUBLICA: (443, 554, 37777)}, web={
+            443: "parece el grabador Dahua; título 'WEB', servidor 'web Dahua', "
+                 "certificado 'None, ZZ0A000PAJ00001'"})
+        sondeos, pedidos = [], []
+
+        def nube(seriales):
+            pedidos.append(seriales)
+            return []
+        f = silencio(portable.revisar_ip, PUBLICA, None, autorizacion(PUBLICA),
+                     sondear=lambda ip, p: sondeos.append(p), nube=nube,
+                     rtsp=lambda ip: "RTSP exige autenticación (401), como corresponde")
+        self.assertEqual(sondeos, [443])   # también por HTTPS
+        self.assertEqual(f["serial"], "ZZ0A000PAJ00001")
+        self.assertEqual(f["es_dahua"], "Dahua (su web)")
+        self.assertEqual(pedidos, [["ZZ0A000PAJ00001"]])
+        self.assertIn("sin respuesta: los otros", f["puertos"])
+        self.assertEqual(f["rtsp_sin_clave"], "no")
+
+    def test_sondeo_por_https_en_el_443(self):
+        urls = []
+
+        def get(url, **k):
+            urls.append(url)
+            return mock.Mock(status_code=401, headers={
+                "WWW-Authenticate": 'Digest realm="Login to ZZ0A000PAJ00001"'})
+        with mock.patch.object(netsd.requests, "get", side_effect=get), \
+                mock.patch.object(netsd, "_puerto_abierto", return_value=False):
+            r = netsd.sondear_dahua_sin_clave(PUBLICA, 443)
+        self.assertTrue(urls[0].startswith(f"https://{PUBLICA}:443/"))
+        self.assertEqual(r["serial"], "ZZ0A000PAJ00001")
+
     def test_netsdk_en_otro_puerto(self):
         """Visto real 31/10/2026: NetSDK y web en el mismo 5004 publicado."""
         self.red_simulada({PUBLICA: (5004,)})

@@ -1326,6 +1326,27 @@ def _puertos_de_texto(texto):
     return abiertos, dudosos
 
 
+def _serie_del_certificado(descripcion):
+    """Números de serie de Dahua en el certificado que describe _identificar_servicio_web
+    («certificado 'None, ZZ0A000PAJ00001'»): letras y cifras, 13 a 20, con las dos."""
+    m = re.search(r"certificado '([^']*)'", descripcion or "")
+    if not m:
+        return []
+    return [p for p in re.findall(r"\b[A-Z0-9]{13,20}\b", m.group(1))
+            if re.search(r"\d", p) and re.search(r"[A-Z]", p)
+            and not re.fullmatch(r"[0-9A-F]{16}", p)]
+
+
+def _resumir_sin_respuesta(texto):
+    """La lista larga de puertos sin respuesta, en un número (como el informe del Auditor)."""
+    partes = []
+    for parte in (texto or "").split(" | "):
+        if parte.startswith("sin respuesta: ") and parte.count(",") >= 12:
+            parte = f"sin respuesta: los otros {parte.count(',') + 1} puertos probados"
+        partes.append(parte)
+    return " | ".join(partes)
+
+
 def _texto_puertos_local(texto):
     """En una IP de la red local no es «desde internet»."""
     return (texto.replace("ABIERTOS DESDE INTERNET en", "Abiertos en")
@@ -1370,7 +1391,7 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
           f"{'desde internet (IP pública)' if publica else '(IP de red local)'}...")
     texto = probar(ip, puertos)
     abiertos, dudosos = _puertos_de_texto(texto)
-    fila.update(puertos=texto if publica else _texto_puertos_local(texto),
+    fila.update(puertos=_resumir_sin_respuesta(texto if publica else _texto_puertos_local(texto)),
                 puertos_abiertos=abiertos, no_concluyente=dudosos,
                 responde=bool(abiertos or dudosos), tcp_37777=37777 in abiertos)
     # Lo grave en una IP pública: el propio acceso del equipo (NetSDK o su web) abierto
@@ -1378,8 +1399,9 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
     fila["alerta_internet"] = (ns._evaluar_puertos_abiertos_internet(texto) or "") \
         if publica and abiertos else ""
     # La web sin contraseña: el «Login to <serie>» del 401 de Dahua. Primero el puerto
-    # que se escribió, luego los web de siempre.
-    web = [p for p in dict.fromkeys([puerto, 80, 8080]) if p and p in abiertos
+    # que se escribió, luego los web de siempre, también HTTPS (visto real 10/12/2026:
+    # un grabador con la web solo en el 443).
+    web = [p for p in dict.fromkeys([puerto, 80, 8080, 443, 8443]) if p and p in abiertos
            and "NetSDK" not in abiertos[p]]
     for p in web:
         r = sondear(ip, p)
@@ -1388,9 +1410,17 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
                         es_dahua=r.get("veredicto") or "", serial=r.get("serial") or "")
             if r.get("serial") or r.get("veredicto") == "Dahua":
                 break
-    if not fila.get("es_dahua") and (
-            any("Dahua" in d for d in abiertos.values()) or 37777 in abiertos):
-        fila["es_dahua"] = "Probable Dahua" + (" (37777 abierto)" if 37777 in abiertos else "")
+    # Si el 401 no dio la serie, la del certificado HTTPS de fábrica (su CN es la serie,
+    # visto real 10/12/2026: «certificado 'None, ZZ0A000PAJ00001'»).
+    if not fila["serial"]:
+        fila["serial"] = next((s for d in abiertos.values() for s in _serie_del_certificado(d)),
+                              "")
+    if not fila.get("es_dahua"):
+        if any("grabador Dahua" in d for d in abiertos.values()):
+            fila["es_dahua"] = "Dahua (su web)"
+        elif any("Dahua" in d for d in abiertos.values()) or 37777 in abiertos:
+            fila["es_dahua"] = "Probable Dahua" + (" (37777 abierto)" if 37777 in abiertos
+                                                   else "")
     # Para la auditoría completa: el 37777 si responde; si no, el puerto que se escribió.
     fila["puerto_netsdk"] = 37777 if 37777 in abiertos or not puerto else puerto
     # En la red local, modelo y firmware por el broadcast (si contestó esa IP).

@@ -9152,8 +9152,10 @@ def sondear_dahua_sin_clave(ip, puerto_http=80, espera=2.5):
     Devuelve un dict, o None si en esa IP no hay nada de eso."""
     r = {"ip": ip, "puerto_http": puerto_http, "realm": "", "serial": "", "web": "",
          "tcp_37777": False, "rtsp": ""}
+    # Por HTTPS en el 443/8443 (visto real 10/12/2026: un grabador con la web solo en el 443).
+    esquema = "https" if int(puerto_http) in (443, 8443) else "http"
     try:
-        resp = requests.get(f"http://{ip}:{puerto_http}/cgi-bin/magicBox.cgi?action=getSystemInfo",
+        resp = requests.get(f"{esquema}://{ip}:{puerto_http}/cgi-bin/magicBox.cgi?action=getSystemInfo",
                             timeout=espera, verify=False, allow_redirects=False)
         r["web"] = str(resp.status_code)
         m = re.search(r'realm="([^"]*)"', resp.headers.get("WWW-Authenticate", ""))
