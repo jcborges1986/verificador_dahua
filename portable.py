@@ -16,11 +16,16 @@ Dos partes:
    su ventana, ventana_portable.py):
      1. por número de serie (nubes P2P: en línea, P2P sin contraseña / p2pwn,
         video sin contraseña, Telnet), lo mismo que la opción 18;
-     2. los equipos de esta red local (broadcast y, si se quiere, la web de todo
+     2. por IP o dominio (pública o de la red local), sin contraseña: qué puertos
+        responden y quién contesta, si es un Dahua, video sin clave, Telnet y, con la
+        serie que da su web, P2P sin contraseña; en la red local también modelo,
+        firmware y CVE por el broadcast. Pide AUTORIZO antes;
+     3. los equipos de esta red local (broadcast y, si se quiere, la web de todo
         el segmento): modelo, firmware, CVE de cve_dahua.json, si está sin
         inicializar y, por su serie, P2P sin contraseña. Pide AUTORIZO antes;
-     3. auditoría completa con usuario y contraseña (la opción 11), sin ofrecer
-        correcciones: el portable solo mira.
+     4. auditoría completa con usuario y contraseña (la opción 11), sin ofrecer
+        correcciones: el portable solo mira;
+     5. actualizar la lista de CVE.
    Los resultados se guardan en reportes\\ junto al portable (netsd._carpeta_reportes).
 
 El verificador no lleva el Auditor: ni su menú, ni su ventana, ni el visor (build.bat
@@ -32,11 +37,14 @@ import csv
 import ipaddress
 import json
 import os
+import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from datetime import datetime
 
@@ -909,44 +917,6 @@ def desinstalar_con_aviso():
 # ---------------------------------------------------------------------------
 # 2. Lo que hace el portable
 # ---------------------------------------------------------------------------
-def hallazgos(fila):
-    """Lista de textos con lo que se encontró en un equipo de la red local."""
-    salida = []
-    if "SIN INICIALIZAR" in str(fila.get("estado_init") or "").upper():
-        salida.append("SIN INICIALIZAR: cualquiera en la red puede ponerle la contraseña "
-                      "y quedárselo")
-    afectados = fila.get("cve_afectado") or []
-    posibles = fila.get("cve_posible") or []
-    if afectados:
-        kev = sum(1 for c in afectados if c.get("kev"))
-        salida.append(f"{len(afectados)} CVE que le afectan"
-                      + (f" ({kev} explotada{'s' if kev > 1 else ''} activamente, CISA KEV)"
-                         if kev else "")
-                      + ": " + ", ".join(c["cve"] for c in afectados[:6])
-                      + (" ..." if len(afectados) > 6 else ""))
-    if posibles:
-        salida.append(f"{len(posibles)} CVE posibles (no se pudo fechar el firmware): "
-                      + ", ".join(c["cve"] for c in posibles[:4])
-                      + (" ..." if len(posibles) > 4 else ""))
-    if fila.get("p2pwn") == "VULNERABLE":
-        salida.append("Abre el P2P SIN CONTRASEÑA (p2pwn): con el número de serie se llega "
-                      "a él desde Internet")
-    if fila.get("rtsp_sin_clave") == "SÍ":
-        salida.append("Da el VIDEO SIN CONTRASEÑA (RTSP)")
-    if fila.get("telnet") == "ABIERTO":
-        salida.append("TELNET ABIERTO (servicio de mantenimiento de fábrica)")
-    if fila.get("origen") == "serie":
-        # Por número de serie no se sabe el firmware: no es un aviso, es lo normal.
-        if fila.get("en_linea") and fila["en_linea"] != "en_linea":
-            salida.append(f"No se pudo comprobar: {fila.get('detalle') or 'fuera de línea'}")
-        elif fila.get("p2pwn") == "sin veredicto":
-            salida.append("Sin veredicto del P2P (el túnel no respondió a tiempo): repetir")
-    elif not fila.get("firmware"):
-        salida.append("Sin firmware (no contestó al broadcast): para las CVE, la opción 3 "
-                      "con usuario y contraseña")
-    return salida
-
-
 # Semáforo de la ventana: crítico (rojo), aviso (ámbar), bien (verde) y sin datos (gris).
 CRITICO, AVISO, BIEN, SIN_DATOS = "critico", "aviso", "bien", "sin_datos"
 
@@ -961,6 +931,17 @@ def nivel(fila):
             or "SIN INICIALIZAR" in str(fila.get("estado_init") or "").upper()
             or any(c.get("kev") for c in fila.get("cve_afectado") or [])):
         return CRITICO
+    if fila.get("origen") == "ip":
+        # Por IP sin contraseña casi nunca hay firmware: eso no es un aviso. Sí lo es lo
+        # abierto en internet; el propio login del equipo abierto en internet, crítico.
+        if not fila.get("responde"):
+            return SIN_DATOS
+        if str(fila.get("alerta_internet") or "").startswith("LOGIN DEL EQUIPO ABIERTO"):
+            return CRITICO
+        if (fila.get("alerta_internet") or fila.get("no_concluyente")
+                or fila.get("cve_afectado") or fila.get("cve_posible")):
+            return AVISO
+        return BIEN
     if fila.get("origen") == "serie":
         if fila.get("en_linea") != "en_linea" or fila.get("p2pwn") in ("", None, "sin veredicto"):
             return SIN_DATOS
@@ -1107,7 +1088,7 @@ def revisar_red(red, autorizacion, buscar=None, buscar_web=False, comprobar_nube
 
 def verificar_red_local(sdk_manager, preguntar=None, red=None, buscar=None, sondear=None,
                         nube=None, ahora=None):
-    """Opción 2 del menú de texto del portable. Devuelve (filas, ruta_csv) o None
+    """Opción 3 del menú de texto del portable. Devuelve (filas, ruta_csv) o None
     si no se revisó."""
     ns = _ns()
     import movimiento_lateral as ml
@@ -1142,7 +1123,7 @@ def verificar_red_local(sdk_manager, preguntar=None, red=None, buscar=None, sond
         for h in hallazgos(f) or ["Nada que avisar con lo que se ve sin contraseña"]:
             print(f"      - {h}")
     print("\n    Sin contraseña no se ven los usuarios de fábrica ni las contraseñas débiles:")
-    print("    para eso, la opción 3 (auditoría completa con usuario y contraseña).")
+    print("    para eso, la opción 4 (auditoría completa con usuario y contraseña).")
     ruta = guardar_csv_red(lista, autorizacion, ahora)
     if ruta:
         print(f"[OK] Guardado: {ruta}")
@@ -1236,6 +1217,384 @@ def verificar_seriales(preguntar=None, nube=None, ahora=None):
     return resultados
 
 
+# ---------------------------------------------------------------------------
+# Por IP (pedido 10/12/2026): una IP pública, una de la red local o un dominio (DDNS),
+# sin contraseña. Lo que se ve desde fuera: qué puertos responden y quién contesta en
+# ellos, si es un Dahua (y su serie, por la web), video sin clave, Telnet y, con la
+# serie, el P2P sin contraseña. En la red local, además, modelo y firmware por el
+# broadcast (y con eso, las CVE). Sin contraseña no hay firmware de una IP pública.
+# ---------------------------------------------------------------------------
+# Lo que se prueba siempre; en una IP pública, además, los ~100 típicos (visto real
+# 31/10/2026: un 5004 publicado solo apareció con la lista de típicos).
+PUERTOS_POR_IP = {80: "HTTP", 443: "HTTPS", 8080: "HTTP", 554: "RTSP", 37777: "NetSDK",
+                  37778: "NetSDK TLS", 23: "Telnet", 22: "SSH"}
+MAX_IPS = 32
+
+AVISO_IP = ("Por IP se prueba desde este PC qué puertos responden en cada equipo y quién "
+            "contesta en ellos (sin probar contraseñas ni cambiar nada) y, si se sabe su número "
+            "de serie, si abre el P2P sin contraseña. Solo con permiso del dueño de esos equipos.")
+
+
+def objetivos_ip_de_texto(texto):
+    """IPs o dominios escritos (separados por comas, espacios o líneas), cada uno con
+    ':puerto' si no es el de fábrica. Devuelve ([(host, puerto o None)], [no entendidos]).
+    Sin repetir; como mucho MAX_IPS."""
+    objetivos, malos = [], []
+    for trozo in re.split(r"[\s,;]+", texto or ""):
+        trozo = trozo.strip().strip('"').strip("'")
+        if not trozo:
+            continue
+        m = re.fullmatch(r"([A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+)(?::(\d{1,5}))?", trozo)
+        puerto = int(m.group(2)) if m and m.group(2) else None
+        if not m or (puerto is not None and not 0 < puerto < 65536) or \
+                not _host_valido(m.group(1)):
+            malos.append(trozo)
+            continue
+        objetivo = (m.group(1).lower(), puerto)
+        if objetivo not in objetivos:
+            objetivos.append(objetivo)
+    return objetivos[:MAX_IPS], malos
+
+
+def _host_valido(host):
+    """Un dominio, o una IP a la que tiene sentido conectarse (no 0.0.0.0, ni
+    multicast, ni la de difusión)."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # Cuatro números con puntos que no son una IP (300.1.1.1) no son un dominio.
+        return not re.fullmatch(r"[\d.]+", host)
+    return not (ip.is_unspecified or ip.is_multicast or ip.is_reserved
+                or str(ip) == "255.255.255.255")
+
+
+def resolver_host(host):
+    """La IP (v4) de un dominio; la misma si ya es una IP. ValueError si no se resuelve."""
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        pass
+    try:
+        return socket.gethostbyname(host)
+    except OSError as e:
+        raise ValueError(f"no se pudo resolver {host} ({e})") from e
+
+
+def es_ip_publica(ip):
+    try:
+        return ipaddress.ip_address(ip).is_global
+    except ValueError:
+        return False
+
+
+def autorizar_ips(hosts, cliente, tecnico, respuesta, ahora=None):
+    """La autorización de «Por IP»: el técnico y AUTORIZO, como en las otras dos.
+    Cubre solo esas IPs o dominios. Devuelve el registro o None."""
+    if not idioma.es_autorizo(respuesta) or not (tecnico or "").strip() or not hosts:
+        return None
+    ahora = ahora or datetime.now()
+    return {"objetivos": [str(h).lower() for h in hosts], "cliente": cliente,
+            "tecnico": tecnico.strip(), "fecha": f"{ahora:%Y-%m-%d %H:%M:%S}",
+            "t": ahora.timestamp(),
+            "texto": "El técnico confirma tener permiso del dueño de estos equipos para "
+                     "comprobarlos por su IP."}
+
+
+def comprobar_autorizacion_ip(autorizacion, host):
+    """PermissionError si la autorización no cubre ese equipo o ya caducó (la misma
+    validez que la de la red local)."""
+    import movimiento_lateral as ml
+    if not autorizacion or str(host).lower() not in (autorizacion.get("objetivos") or []):
+        raise PermissionError(f"sin autorización para comprobar {host}")
+    if time.time() - float(autorizacion.get("t", 0)) > ml.VALIDEZ_AUTORIZACION:
+        raise PermissionError("la autorización caducó: vuelve a darla")
+
+
+def _puertos_de_texto(texto):
+    """Del texto de netsd._probar_puertos_ip_publica: ({puerto: lo que contesta},
+    [no concluyentes])."""
+    abiertos, dudosos = {}, []
+    for parte in (texto or "").split(" | "):
+        if parte.startswith("ABIERTOS DESDE INTERNET"):
+            for item in re.split(r",\s*(?=\d+ \()", parte.split(": ", 1)[1]):
+                m = re.match(r"(\d+) \((.*)\)$", item.strip())
+                if m:
+                    abiertos[int(m.group(1))] = m.group(2)
+        elif parte.startswith("no concluyente: "):
+            dudosos = [x.strip() for x in re.split(r",\s*(?=\d+ \()",
+                                                   parte[len("no concluyente: "):])]
+    return abiertos, dudosos
+
+
+def _texto_puertos_local(texto):
+    """En una IP de la red local no es «desde internet»."""
+    return (texto.replace("ABIERTOS DESDE INTERNET en", "Abiertos en")
+            .replace("Ningún puerto responde desde internet en", "Ningún puerto responde en"))
+
+
+def _broadcast_por_ip(buscar):
+    """{ip: (serial, info)} de lo que contestó al broadcast."""
+    por_ip = {}
+    for sn, e in buscar() or []:
+        ip = str(e.get("ip_lan") or e.get("destino") or "").strip()
+        if ip:
+            por_ip.setdefault(ip, (sn, e))
+    return por_ip
+
+
+def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, sondear=None,
+               rtsp=None, nube=None, broadcast=None):
+    """Lo que se ve de un equipo por su IP, sin contraseña (lo usan el menú de texto y la
+    ventana). Sin una autorización que cubra 'host' no hace nada (PermissionError).
+    'broadcast': {ip: (serial, info)} de la red local, si se buscó. Devuelve la fila."""
+    ns = _ns()
+    comprobar_autorizacion_ip(autorizacion, host)
+    probar = probar or (lambda ip, puertos: ns._probar_puertos_ip_publica(
+        ip, puertos, max_hilos=32))
+    sondear = sondear or ns.sondear_dahua_sin_clave
+    rtsp = rtsp or ns._verificar_rtsp_sin_auth
+    nube = nube or ns.comprobar_seriales_nube
+    ip = resolver_host(host)
+    publica = es_ip_publica(ip)
+    fila = {"ip": ip, "host": host if host != ip else "", "origen": "ip",
+            "ip_publica": publica, "puerto_pedido": puerto, "serial": "", "modelo": "",
+            "firmware": "", "estado_init": "", "mac": "", "cve_afectado": [],
+            "cve_posible": []}
+    puertos = dict(PUERTOS_POR_IP)
+    if puerto:
+        puertos.setdefault(puerto, "pedido")
+    if publica:
+        for p in ns._PUERTOS_TIPICOS:
+            puertos.setdefault(p, "típico")
+    print(f"[i] {host}{f' ({ip})' if fila['host'] else ''}: probando {len(puertos)} puerto(s) "
+          f"{'desde internet (IP pública)' if publica else '(IP de red local)'}...")
+    texto = probar(ip, puertos)
+    abiertos, dudosos = _puertos_de_texto(texto)
+    fila.update(puertos=texto if publica else _texto_puertos_local(texto),
+                puertos_abiertos=abiertos, no_concluyente=dudosos,
+                responde=bool(abiertos or dudosos), tcp_37777=37777 in abiertos)
+    # Lo grave en una IP pública: el propio acceso del equipo (NetSDK o su web) abierto
+    # en internet, cualquiera puede probar contraseñas.
+    fila["alerta_internet"] = (ns._evaluar_puertos_abiertos_internet(texto) or "") \
+        if publica and abiertos else ""
+    # La web sin contraseña: el «Login to <serie>» del 401 de Dahua. Primero el puerto
+    # que se escribió, luego los web de siempre.
+    web = [p for p in dict.fromkeys([puerto, 80, 8080]) if p and p in abiertos
+           and "NetSDK" not in abiertos[p]]
+    for p in web:
+        r = sondear(ip, p)
+        if r:
+            fila.update(web=f"{p}: {r.get('realm') or r.get('web') or ''}".strip(),
+                        es_dahua=r.get("veredicto") or "", serial=r.get("serial") or "")
+            if r.get("serial") or r.get("veredicto") == "Dahua":
+                break
+    if not fila.get("es_dahua") and (
+            any("Dahua" in d for d in abiertos.values()) or 37777 in abiertos):
+        fila["es_dahua"] = "Probable Dahua" + (" (37777 abierto)" if 37777 in abiertos else "")
+    # Para la auditoría completa: el 37777 si responde; si no, el puerto que se escribió.
+    fila["puerto_netsdk"] = 37777 if 37777 in abiertos or not puerto else puerto
+    # En la red local, modelo y firmware por el broadcast (si contestó esa IP).
+    if broadcast and ip in broadcast:
+        sn, e = broadcast[ip]
+        firmware = str(e.get("firmware") or "").strip()
+        fila.update(serial=fila["serial"] or sn, modelo=str(e.get("modelo") or "").strip(),
+                    firmware="" if firmware in ("N/D", "") else firmware,
+                    estado_init=e.get("estado_init") or "", mac=e.get("mac") or "",
+                    es_dahua=fila.get("es_dahua") or "Dahua (broadcast)", responde=True)
+    if fila["firmware"]:
+        cves = ns.vulnerabilidades_de(fila["modelo"], fila["firmware"])
+        fila["cve_afectado"] = [c for c in cves if c["estado"] == "afectado"]
+        fila["cve_posible"] = [c for c in cves if c["estado"] == "posible"]
+    if 554 in abiertos:
+        fila["rtsp_sin_clave"] = "SÍ" if str(rtsp(ip) or "").startswith(
+            "RTSP RESPONDE SIN PEDIR") else "no"
+    fila["telnet"] = "ABIERTO" if 23 in abiertos else "cerrado"
+    if fila["serial"] and comprobar_nube:
+        r = next(iter(nube([fila["serial"]]) or []), None)
+        if r:
+            fila.update(en_linea=r.get("estado", ""), nube=r.get("nube", ""),
+                        p2pwn=r.get("p2pwn", ""))
+            # Lo peor de lo visto por la IP y por el túnel P2P.
+            if r.get("rtsp_sin_clave") == "SÍ":
+                fila["rtsp_sin_clave"] = "SÍ"
+            if r.get("telnet") == "ABIERTO":
+                fila["telnet"] = "ABIERTO"
+    return fila
+
+
+def revisar_ips(objetivos, autorizacion, comprobar_nube=True, sdk_manager=None, buscar=None,
+                **pruebas):
+    """revisar_ip de cada (host, puerto). Si hay alguna IP de red local y el NetSDK, una
+    búsqueda por broadcast para su modelo y firmware. Un equipo que falla (p. ej. el
+    dominio no se resuelve) sale como fila sin respuesta, con el motivo."""
+    for host, _p in objetivos:   # antes de tocar nada: todos autorizados
+        comprobar_autorizacion_ip(autorizacion, host)
+    broadcast = None
+    if buscar is None and sdk_manager:
+        def buscar():
+            return buscar_broadcast(sdk_manager)
+    filas = []
+    for host, puerto in objetivos:
+        try:
+            if broadcast is None and buscar and not es_ip_publica(resolver_host(host)):
+                print("[i] Buscando por broadcast el modelo y el firmware de los equipos de "
+                      "la red local...")
+                broadcast = _broadcast_por_ip(buscar)
+            filas.append(revisar_ip(host, puerto, autorizacion, comprobar_nube,
+                                    broadcast=broadcast, **pruebas))
+        except PermissionError:
+            raise
+        except Exception as e:
+            _ns().log.info("Por IP: no se pudo revisar %s", host, exc_info=True)
+            print(f"[-] {host}: {e}")
+            filas.append({"ip": "", "host": host, "origen": "ip", "responde": False,
+                          "detalle": str(e), "serial": "", "modelo": "", "firmware": "",
+                          "cve_afectado": [], "cve_posible": []})
+    return filas
+
+
+def _hallazgos_ip(fila):
+    salida = []
+    if not fila.get("responde"):
+        salida.append(f"No se pudo comprobar: {fila['detalle']}" if fila.get("detalle") else
+                      "No responde en ninguno de los puertos probados (apagado, filtrado o "
+                      "IP equivocada)")
+        return salida
+    if fila.get("alerta_internet"):
+        salida.append(fila["alerta_internet"])
+    if fila.get("no_concluyente"):
+        salida.append("Sin poder confirmar " + ", ".join(fila["no_concluyente"])
+                      + ": contesta un proxy o filtro de esta red, no el equipo (repetir desde "
+                        "otra conexión, p. ej. los datos del móvil)")
+    if not fila.get("es_dahua"):
+        salida.append("No parece un equipo Dahua (no contesta como Dahua en la web ni en "
+                      "el 37777)")
+    return salida
+
+
+def hallazgos(fila):
+    """Lista de textos con lo que se encontró en un equipo (red local, serie o IP)."""
+    salida = []
+    if "SIN INICIALIZAR" in str(fila.get("estado_init") or "").upper():
+        salida.append("SIN INICIALIZAR: cualquiera en la red puede ponerle la contraseña "
+                      "y quedárselo")
+    afectados = fila.get("cve_afectado") or []
+    posibles = fila.get("cve_posible") or []
+    if afectados:
+        kev = sum(1 for c in afectados if c.get("kev"))
+        salida.append(f"{len(afectados)} CVE que le afectan"
+                      + (f" ({kev} explotada{'s' if kev > 1 else ''} activamente, CISA KEV)"
+                         if kev else "")
+                      + ": " + ", ".join(c["cve"] for c in afectados[:6])
+                      + (" ..." if len(afectados) > 6 else ""))
+    if posibles:
+        salida.append(f"{len(posibles)} CVE posibles (no se pudo fechar el firmware): "
+                      + ", ".join(c["cve"] for c in posibles[:4])
+                      + (" ..." if len(posibles) > 4 else ""))
+    if fila.get("p2pwn") == "VULNERABLE":
+        salida.append("Abre el P2P SIN CONTRASEÑA (p2pwn): con el número de serie se llega "
+                      "a él desde Internet")
+    if fila.get("rtsp_sin_clave") == "SÍ":
+        salida.append("Da el VIDEO SIN CONTRASEÑA (RTSP)")
+    if fila.get("telnet") == "ABIERTO":
+        salida.append("TELNET ABIERTO (servicio de mantenimiento de fábrica)")
+    if fila.get("origen") == "ip":
+        return salida + _hallazgos_ip(fila)
+    if fila.get("origen") == "serie":
+        # Por número de serie no se sabe el firmware: no es un aviso, es lo normal.
+        if fila.get("en_linea") and fila["en_linea"] != "en_linea":
+            salida.append(f"No se pudo comprobar: {fila.get('detalle') or 'fuera de línea'}")
+        elif fila.get("p2pwn") == "sin veredicto":
+            salida.append("Sin veredicto del P2P (el túnel no respondió a tiempo): repetir")
+    elif not fila.get("firmware"):
+        salida.append("Sin firmware (no contestó al broadcast): para las CVE, la opción 4 "
+                      "con usuario y contraseña")
+    return salida
+
+
+def guardar_csv_ip(filas, autorizacion, ahora=None):
+    ns = _ns()
+    ahora = ahora or datetime.now()
+    try:
+        os.makedirs(ns._carpeta_reportes(), exist_ok=True)
+        ruta = ns._carpeta_reportes(f"verificacion_ip_{ahora:%Y%m%d_%H%M%S}.csv")
+        with open(ruta, "w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.writer(fh, delimiter=";")
+            w.writerow(["ip", "dominio", "tipo_ip", "numero_serie", "modelo", "firmware",
+                        "estado_inicializacion", "es_dahua", "web", "puertos", "puerto_netsdk",
+                        "cve_afectan", "cve_kev", "cve_posibles", "p2p_en_linea", "nube",
+                        "p2pwn", "video_sin_clave", "telnet", "hallazgos", "autorizado_por",
+                        "cliente", "fecha_autorizacion", "consultado"])
+            for f in filas:
+                af = f.get("cve_afectado") or []
+                tipo = ("" if not f.get("ip") else
+                        "pública" if f.get("ip_publica") else "red local")
+                # Lo que contestan los equipos (título de la web, realm...) no es de fiar:
+                # sin fórmulas.
+                w.writerow([ns.celda_csv(v) for v in [
+                    f.get("ip", ""), f.get("host", ""), tipo, f.get("serial", ""),
+                    f.get("modelo", ""), f.get("firmware", ""), f.get("estado_init", ""),
+                    f.get("es_dahua", ""), f.get("web", ""), f.get("puertos", ""),
+                    f.get("puerto_netsdk", ""), " ".join(c["cve"] for c in af),
+                    " ".join(c["cve"] for c in af if c.get("kev")),
+                    " ".join(c["cve"] for c in f.get("cve_posible") or []),
+                    f.get("en_linea", ""), f.get("nube", ""), f.get("p2pwn", ""),
+                    f.get("rtsp_sin_clave", ""), f.get("telnet", ""),
+                    " | ".join(hallazgos(f)), autorizacion.get("tecnico") or "",
+                    autorizacion.get("cliente") or "", autorizacion.get("fecha", ""),
+                    f"{ahora:%Y-%m-%d %H:%M:%S}"]])
+        return ruta
+    except OSError as e:
+        print(f"[-] No se pudo guardar el CSV: {e}")
+        return None
+
+
+def verificar_por_ip(preguntar=None, sdk_manager=None, ahora=None, **pruebas):
+    """Opción 2 del portable: por IP o dominio, sin contraseña, con AUTORIZO.
+    Devuelve (filas, ruta_csv) o None si no se revisó."""
+    ns = _ns()
+    preguntar = preguntar or ns._entrada
+    print("Escribe una o varias IP o dominios (separados por espacios o comas), con")
+    print(":puerto si no es el de fábrica. Ej.: 203.0.113.10:5004, 192.168.1.108")
+    objetivos, malos = objetivos_ip_de_texto(preguntar("IP o dominio: "))
+    if malos:
+        print(f"[!] No entiendo (se dejan fuera): {', '.join(malos[:8])}")
+    if not objetivos:
+        print("[!] No reconozco ninguna IP ni dominio.")
+        return None
+    tecnico = preguntar("Nombre del técnico (para el registro): ").strip()
+    cliente = preguntar("Cliente (Enter = sin nombre): ").strip() or None
+    print(f"\n[?] {AVISO_IP}")
+    autorizacion = autorizar_ips([h for h, _p in objetivos], cliente, tecnico, preguntar(
+        "    Si tienes ese permiso, escribe AUTORIZO (Enter = no): "), ahora)
+    if autorizacion is None:
+        print("[i] Sin autorización (y sin el nombre del técnico) no se comprueba nada.")
+        return None
+    ns.log.info("Portable: por IP %s, autorizado por %s (%s) a las %s",
+                ", ".join(autorizacion["objetivos"]), autorizacion["tecnico"],
+                cliente or "—", autorizacion["fecha"])
+    comprobar_nube = preguntar(
+        "¿Comprobar por la nube de Dahua si abren el P2P sin contraseña, con el número de "
+        "serie que den (necesita Internet) (S/n)? ").strip().lower() not in ("n", "no")
+    filas = revisar_ips(objetivos, autorizacion, comprobar_nube, sdk_manager, **pruebas)
+    print(f"\n[✔] {len(filas)} equipo(s):\n")
+    for f in filas:
+        nombre = " · ".join(x for x in (f.get("host"), f.get("ip")) if x)
+        print(f"  {nombre:<32} {f.get('serial') or '—':<20} {f.get('modelo') or '—':<22} "
+              f"{f.get('firmware') or 'firmware ?'}")
+        if f.get("puertos"):
+            print(f"      {f['puertos']}")
+        for h in hallazgos(f) or ["Nada que avisar con lo que se ve sin contraseña"]:
+            print(f"      - {h}")
+    print("\n    Sin contraseña no se ven los usuarios, las contraseñas débiles ni (en una IP")
+    print("    pública) el firmware: para eso, la opción 4 (auditoría completa con usuario y")
+    print("    contraseña).")
+    ruta = guardar_csv_ip(filas, autorizacion, ahora)
+    if ruta:
+        print(f"[OK] Guardado: {ruta}")
+    return filas, ruta
+
+
 def _actualizar_cve():
     ns = _ns()
     print(f"\n[i] Lista actual: {ns.fecha_base_cve() or 'no hay'}. Se descarga de NVD y "
@@ -1263,7 +1622,7 @@ def menu_verificacion(preguntar=None):
     print("   VERIFICADOR DE VULNERABILIDADES DAHUA (portable)")
     print("=================================================")
     print(f"[i] Versión: {ns._version_programa()}")
-    print(f"[i] Lista de CVE: {ns.fecha_base_cve() or 'no hay (opción 4)'}")
+    print(f"[i] Lista de CVE: {ns.fecha_base_cve() or 'no hay (opción 5)'}")
     print(f"[i] Los resultados se guardan en {ns._carpeta_reportes()}")
     if ns._configurar_log():
         ns.log.info("=== Portable de verificación (versión %s) ===", ns._version_programa())
@@ -1280,12 +1639,13 @@ def menu_verificacion(preguntar=None):
         while True:
             print("\n" + "=" * 50)
             print("1. Por número de serie (P2P sin contraseña, video sin clave, Telnet)")
-            print("2. Equipos de esta red local (CVE por modelo y firmware, sin inicializar, P2P)"
+            print("2. Por IP o dominio, pública o de la red local (puertos, video sin clave, P2P)")
+            print("3. Equipos de esta red local (CVE por modelo y firmware, sin inicializar, P2P)"
                   if sdk_disponible else
-                  "2. Equipos de esta red local (sin el NetSDK: solo por la web del segmento)")
+                  "3. Equipos de esta red local (sin el NetSDK: solo por la web del segmento)")
             if netclient:
-                print("3. Auditoría completa con usuario y contraseña (serie, IP o Excel)")
-            print("4. Actualizar la lista de vulnerabilidades (CVE)")
+                print("4. Auditoría completa con usuario y contraseña (serie, IP o Excel)")
+            print("5. Actualizar la lista de vulnerabilidades (CVE)")
             print("0. Salir")
             opcion = preguntar("\nSelecciona una opción: ").strip()
             try:
@@ -1294,10 +1654,12 @@ def menu_verificacion(preguntar=None):
                 elif opcion == "1":
                     verificar_seriales(preguntar)
                 elif opcion == "2":
+                    verificar_por_ip(preguntar, sdk_manager if sdk_disponible else None)
+                elif opcion == "3":
                     verificar_red_local(sdk_manager if sdk_disponible else None, preguntar)
-                elif opcion == "3" and netclient:
+                elif opcion == "4" and netclient:
                     ns.opcion_reporte_rapido(sdk_manager, True)
-                elif opcion == "4":
+                elif opcion == "5":
                     _actualizar_cve()
                 else:
                     print("[-] Opción no válida.")

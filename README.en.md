@@ -55,13 +55,20 @@ audit.
 
 1. **By serial number** (Dahua P2P clouds): whether the device is online, accepts the P2P
    tunnel without a password, gives video without credentials and has Telnet open.
-2. **Devices on this local network** (broadcast discovery and, optionally, through the web
+2. **By IP or domain** (a public IP, a local network IP or a DDNS name, with `:port` if it
+   is not the factory one), without a password: which ports answer and what answers on them
+   (the recorder, the router or a proxy on your network), whether it is a Dahua and its
+   serial number (from its web interface), video without credentials, Telnet and, with that
+   serial, P2P without a password. On a public IP it warns if the device's own access
+   (NetSDK or its web interface) is open to the internet; on the local network it also gets
+   model, firmware and CVEs through the broadcast.
+3. **Devices on this local network** (broadcast discovery and, optionally, through the web
    interface of the whole segment): model, firmware, vulnerabilities (CVEs) that affect it
    by model and version, whether it is uninitialized and, by its serial, whether it has P2P
    without a password.
-3. **Full audit with user and password** (by serial, IP or a list in Excel): the same as
+4. **Full audit with user and password** (by serial, IP or a list in Excel): the same as
    the Dahua Auditor report, but without offering fixes.
-4. **Update the vulnerability list** (`cve_dahua.json`) from NVD (NIST) and CISA's KEV
+5. **Update the vulnerability list** (`cve_dahua.json`) from NVD (NIST) and CISA's KEV
    catalog.
 
 Also:

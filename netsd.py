@@ -5818,7 +5818,7 @@ def _cve_de_confianza(ruta):
                 h.CVE_SHA256)
     print(f"[!] La lista de CVE de {ruta} no es la que va dentro del verificador (¿la "
           "cambió alguien?): se usa la interna. Para usar una más nueva, actualízala con "
-          "la opción 4 en esta misma sesión.")
+          "la opción 5 en esta misma sesión.")
     return False
 
 
@@ -16714,7 +16714,7 @@ def _conectar_p2p_tunel_python(sdk_manager, serial, usuario, password, espera_ma
 
 
 def opcion_reporte_rapido(sdk_manager, modo_seguridad):
-    """Opción 11 (y opción 3 del portable): reporte rápido por número de serie,
+    """Opción 11 (y opción 4 del portable): reporte rápido por número de serie,
     IP:puerto, Excel o eligiendo de la red local, con usuario y contraseña."""
     # Usa el modo elegido al abrir la sesión; las imágenes de los
     # canales van siempre, aunque la sesión se abrió sin ellas.

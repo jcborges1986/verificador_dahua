@@ -3,13 +3,13 @@
 Se abre al hacer doble clic en el Verificador Dahua (VerificadorDahua.exe, verificador.py);
 con --consola sigue el menú de texto.
 
-A la izquierda se elige qué verificar: por número de serie o los equipos de esta
-red local (con AUTORIZO, igual que en el menú de texto). A la derecha, el
+A la izquierda se elige qué verificar: por número de serie, por IP o dominio, o los
+equipos de esta red local (con AUTORIZO, igual que en el menú de texto). A la derecha, el
 resumen, la tabla con un semáforo por equipo y el detalle del elegido, desde
 donde se puede lanzar la auditoría completa con usuario y contraseña.
 
 Las comprobaciones corren en un hilo aparte con las mismas funciones del menú
-de texto (portable.revisar_red, netsd.comprobar_seriales_nube...). Lo que
+de texto (portable.revisar_red, portable.revisar_ips, netsd.comprobar_seriales_nube...). Lo que
 imprimen va al registro de abajo; si alguna pregunta algo (input), sale un
 cuadro de diálogo.
 """
@@ -99,7 +99,7 @@ def _si_no(valor, si, no=("no", "cerrado", "no vulnerable")):
 
 def valores_fila(fila):
     """Los textos de una fila de la tabla (mismo orden que COLUMNAS)."""
-    return ("●", fila.get("ip") or "—", fila.get("serial") or "—", fila.get("modelo") or "—",
+    return ("●", fila.get("ip") or fila.get("host") or "—", fila.get("serial") or "—", fila.get("modelo") or "—",
             fila.get("firmware") or "—", texto_cve(fila),
             _si_no(fila.get("p2pwn"), ("VULNERABLE",)),
             _si_no(fila.get("rtsp_sin_clave"), ("SÍ",)),
@@ -108,8 +108,13 @@ def valores_fila(fila):
 
 def texto_detalle(fila):
     """Detalle del equipo elegido: lista de (texto, estilo)."""
-    titulo = " · ".join(x for x in (fila.get("serial"), fila.get("ip")) if x) or "Equipo"
+    titulo = " · ".join(x for x in (fila.get("serial"), fila.get("host"), fila.get("ip"))
+                        if x) or "Equipo"
     lineas = [(titulo, "titulo")]
+    if fila.get("origen") == "ip" and fila.get("ip"):
+        lineas.append((("IP pública: lo que se ve desde internet" if fila.get("ip_publica")
+                        else "IP de red local") + (f"  ·  {fila['es_dahua']}"
+                                                   if fila.get("es_dahua") else ""), "gris"))
     datos = [x for x in (fila.get("modelo"), fila.get("firmware") and
                          f"firmware {fila['firmware']}", fila.get("estado_init"),
                          fila.get("nube") and f"nube {fila['nube']}") if x]
@@ -122,6 +127,8 @@ def texto_detalle(fila):
             "SIN CONTRASEÑA", "SIN INICIALIZAR", "TELNET", "explotadas")) else estilo or "gris"))
     if not hall:
         lineas.append(("✔ Nada que avisar con lo que se ve sin contraseña.", "verde"))
+    if fila.get("origen") == "ip" and fila.get("puertos"):
+        lineas.append(("Puertos: " + fila["puertos"], "gris"))
     cves = (fila.get("cve_afectado") or []) + (fila.get("cve_posible") or [])
     if cves:
         lineas.append(("Vulnerabilidades:", "negrita"))
@@ -134,14 +141,20 @@ def texto_detalle(fila):
                            "rojo" if c.get("kev") else ""))
         if len(cves) > 15:
             lineas.append((f"   ... y {len(cves) - 15} más (en el CSV)", "gris"))
-    if fila.get("origen") != "serie":
+    if fila.get("origen") == "ip" and fila.get("responde") and not fila.get("firmware"):
+        lineas.append(("Sin contraseña no se ve el firmware (ni sus CVE), los usuarios ni las "
+                       "contraseñas débiles: «Auditoría completa con contraseña».", "gris"))
+    elif fila.get("origen") != "serie":
         lineas.append(("Sin contraseña no se ven los usuarios de fábrica ni las contraseñas "
                        "débiles: «Auditoría completa con contraseña».", "gris"))
     return lineas
 
 
 def objetivo_de_fila(fila):
-    """Para la auditoría completa: por IP si se conoce (red local), si no por serie."""
+    """Para la auditoría completa: por IP si se conoce (red local), si no por serie.
+    Comprobado «Por IP»: el dominio si se escribió uno (DDNS) y el puerto NetSDK visto."""
+    if fila.get("origen") == "ip" and (fila.get("host") or fila.get("ip")):
+        return ("ip", fila.get("host") or fila["ip"], fila.get("puerto_netsdk") or 37777)
     if fila.get("ip"):
         return ("ip", fila["ip"], 37777)
     if fila.get("serial"):
@@ -279,7 +292,8 @@ class VentanaPortable(tk.Tk):
         modo.pack(fill="x", padx=12, pady=(12, 8))
         self.var_modo = tk.StringVar(value="red")
         self.botones_modo = {}
-        for valor, texto in (("serie", "Por número de serie"), ("red", "Mi red local")):
+        # Tres en una fila: con los nombres largos de antes no cabían (pedido 10/12/2026).
+        for valor, texto in (("serie", "Por serie"), ("ip", "Por IP"), ("red", "Red local")):
             b = tk.Radiobutton(modo, text=texto, value=valor, variable=self.var_modo,
                                indicatoron=False, command=self._cambio_modo, relief="flat",
                                font=("Segoe UI", 9, "bold"), cursor="hand2", pady=6,
@@ -288,6 +302,7 @@ class VentanaPortable(tk.Tk):
             b.pack(side="left", fill="x", expand=True)
             self.botones_modo[valor] = b
         self.marco_serie = tk.Frame(izq, bg="white")
+        self.marco_ip = tk.Frame(izq, bg="white")
         self.marco_red = tk.Frame(izq, bg="white")
         # Técnico, cliente y AUTORIZO: los mismos en los dos modos (se ven en los dos).
         self.var_tecnico = tk.StringVar(value=((_ns()._leer_config_usuario() or {})
@@ -324,6 +339,20 @@ class VentanaPortable(tk.Tk):
         self._nota(m, "Pregunta a las nubes de Dahua si está en línea y si abre el P2P sin "
                       "contraseña (y, si lo abre, video y Telnet). Necesita Internet.")
 
+        # -- por IP o dominio (pedido 10/12/2026): pública o de la red local
+        m = self.marco_ip
+        self._etiqueta(m, "IP o dominio, con :puerto si no es el de fábrica (varios, uno por "
+                          "línea o separados por comas)")
+        self.txt_ips = tk.Text(m, height=3, font=("Consolas", 10), relief="solid", bd=1,
+                               wrap="word")
+        self.txt_ips.pack(fill="x", padx=12)
+        self.var_nube_ip = tk.BooleanVar(value=True)
+        tk.Checkbutton(m, text="P2P sin contraseña, con su serie (necesita Internet)",
+                       variable=self.var_nube_ip, bg="white", activebackground="white",
+                       font=("Segoe UI", 9)).pack(anchor="w", padx=8, pady=(6, 0))
+        self._nota(m, "Sin contraseña: qué puertos responden y quién contesta, video sin clave "
+                      "y Telnet. En una IP pública es lo que ve cualquiera desde internet.")
+
         # -- red local
         m = self.marco_red
         self._etiqueta(m, "Red a revisar")
@@ -344,12 +373,15 @@ class VentanaPortable(tk.Tk):
         self._avisos_autorizacion = {
             "serie": "Solo con permiso del dueño de esos equipos: se abre el túnel P2P hacia "
                      "cada uno. Escribe AUTORIZO:",
+            "ip": "Solo con permiso del dueño de esos equipos. SOLO MIRANDO: se prueban sus "
+                  "puertos, sin contraseñas y sin cambiar nada. Escribe AUTORIZO:",
             "red": "Solo con permiso del cliente. Se revisa SOLO MIRANDO: no se prueban "
                    "contraseñas ni se cambia nada. Escribe AUTORIZO:"}
         abajo = tk.Frame(izq, bg="white")
         abajo.pack(side="bottom", fill="x", pady=(0, 12))
         self._bloque_autorizacion(abajo)
         self.btn_serie = self._boton(abajo, "▶ Comprobar", self.comprobar_series, primario=True)
+        self.btn_ip = self._boton(abajo, "▶ Comprobar la IP", self.comprobar_ip, primario=True)
         self.btn_red = self._boton(abajo, "▶ Revisar la red", self.revisar_red, primario=True)
         self.btn_completa = self._boton(abajo, "🔐 Auditoría completa con contraseña…",
                                         lambda: self.auditoria_completa(self._filas_elegidas()))
@@ -499,13 +531,16 @@ class VentanaPortable(tk.Tk):
         for valor, b in self.botones_modo.items():
             b.configure(bg="#1f6feb" if valor == modo else "#e7edf5",
                         fg="white" if valor == modo else AZUL)
-        (self.marco_red if modo == "serie" else self.marco_serie).pack_forget()
-        (self.marco_serie if modo == "serie" else self.marco_red).pack(fill="x")
-        (self.btn_red if modo == "serie" else self.btn_serie).pack_forget()
-        (self.btn_serie if modo == "serie" else self.btn_red).pack(
-            fill="x", side="bottom", padx=12, pady=(10, 0))
-        self.lbl_aviso_autorizacion.configure(
-            text=self._avisos_autorizacion["serie" if modo == "serie" else "red"])
+        marcos = {"serie": self.marco_serie, "ip": self.marco_ip, "red": self.marco_red}
+        botones = {"serie": self.btn_serie, "ip": self.btn_ip, "red": self.btn_red}
+        modo = modo if modo in marcos else "red"
+        for valor in marcos:
+            if valor != modo:
+                marcos[valor].pack_forget()
+                botones[valor].pack_forget()
+        marcos[modo].pack(fill="x")
+        botones[modo].pack(fill="x", side="bottom", padx=12, pady=(10, 0))
+        self.lbl_aviso_autorizacion.configure(text=self._avisos_autorizacion[modo])
 
     def _registro(self):
         if self.marco_registro.winfo_ismapped():
@@ -683,7 +718,7 @@ class VentanaPortable(tk.Tk):
                                 parent=self)
             return False
         self.ocupado = True
-        for b in (self.btn_red, self.btn_serie, self.btn_completa):
+        for b in (self.btn_red, self.btn_serie, self.btn_ip, self.btn_completa):
             b.configure(state="disabled")
         self.progreso.configure(mode="indeterminate")
         self.progreso.start(12)
@@ -706,7 +741,7 @@ class VentanaPortable(tk.Tk):
                 self.progreso.configure(mode="determinate", value=0)   # vacía en reposo
                 if not error and al_terminar:
                     al_terminar(resultado)   # antes: puede cambiar self.netclient
-                for b in (self.btn_red, self.btn_serie):
+                for b in (self.btn_red, self.btn_serie, self.btn_ip):
                     b.configure(state="normal")
                 self.btn_completa.configure(state="normal" if self.netclient else "disabled")
                 if error:
@@ -857,6 +892,50 @@ class VentanaPortable(tk.Tk):
             self.lbl_pie.configure(text=f"Listo: {len(filas)} equipo(s). Guardado en {ruta}"
                                    if ruta else f"Listo: {len(filas)} equipo(s).")
         self._trabajar(f"Comprobando {len(series)} número(s) de serie…", tarea, listo)
+
+    def comprobar_ip(self):
+        """«Por IP» (pedido 10/12/2026): IPs públicas o de la red local, o dominios, sin
+        contraseña y con AUTORIZO, como en el menú de texto (portable.revisar_ips)."""
+        objetivos, malos = portable.objetivos_ip_de_texto(self.txt_ips.get("1.0", "end"))
+        if not objetivos:
+            messagebox.showwarning("Por IP", "Escribe al menos una IP o un dominio, con "
+                                   ":puerto si no es el de fábrica (ej. 203.0.113.10:5004).",
+                                   parent=self)
+            return
+        if malos and not messagebox.askyesno(
+                "Por IP", f"No entiendo: {', '.join(malos[:5])}{'…' if len(malos) > 5 else ''}."
+                f"\n\n¿Seguir con los otros {len(objetivos)}?", parent=self):
+            return
+        tecnico = self.var_tecnico.get().strip().upper()
+        if not tecnico:
+            messagebox.showwarning("Técnico", "Escribe el nombre del técnico: queda en el "
+                                   "registro de la autorización.", parent=self)
+            return
+        cliente = self.var_cliente.get().strip().upper() or None
+        autorizacion = portable.autorizar_ips([h for h, _p in objetivos], cliente, tecnico,
+                                              self.var_autorizo.get())
+        if autorizacion is None:
+            messagebox.showwarning("Autorización", portable.AVISO_IP + "\n\nSi lo tienes, "
+                                   "escribe AUTORIZO (en mayúsculas).", parent=self)
+            return
+        _ns().log.info("Portable (ventana): por IP %s, autorizado por %s (%s) a las %s",
+                       ", ".join(autorizacion["objetivos"]), tecnico, cliente or "—",
+                       autorizacion["fecha"])
+        nube = self.var_nube_ip.get()
+
+        def tarea():
+            filas = portable.revisar_ips(objetivos, autorizacion, comprobar_nube=nube,
+                                         sdk_manager=self.sdk if self.sdk_disponible else None)
+            ruta = portable.guardar_csv_ip(filas, autorizacion) if filas else None
+            return filas, ruta
+
+        def listo(r):
+            filas, ruta = r
+            self.var_autorizo.set("")   # la próxima comprobación, otra vez con AUTORIZO
+            self.mostrar_filas(filas, ruta)
+            self.lbl_pie.configure(text=f"Listo: {len(filas)} equipo(s). Guardado en {ruta}"
+                                   if ruta else f"Listo: {len(filas)} equipo(s).")
+        self._trabajar(f"Comprobando {len(objetivos)} IP o dominio(s)…", tarea, listo)
 
     def revisar_red(self):
         import movimiento_lateral as ml
@@ -1061,8 +1140,8 @@ class VentanaPortable(tk.Tk):
             if os.path.exists(ruta):
                 self._abrir(ruta)
                 return
-        messagebox.showinfo("Ayuda", "Elige a la izquierda qué verificar: por número de serie "
-                            "o los equipos de esta red local.", parent=self)
+        messagebox.showinfo("Ayuda", "Elige a la izquierda qué verificar: por número de serie, "
+                            "por IP o dominio, o los equipos de esta red local.", parent=self)
 
     @staticmethod
     def _se_puede_instalar():
@@ -1287,7 +1366,7 @@ class VentanaPortable(tk.Tk):
 
 def _texto_buscable(fila):
     return " ".join(str(fila.get(k) or "") for k in (
-        "ip", "serial", "modelo", "firmware", "nube", "estado_init", "detalle")).lower()
+        "ip", "host", "serial", "modelo", "firmware", "nube", "estado_init", "detalle")).lower()
 
 
 def filas_filtradas(filas, filtro, buscar=""):

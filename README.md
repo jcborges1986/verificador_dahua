@@ -53,12 +53,18 @@ mismas funciones que una auditoría real.
 
 1. **Por número de serie** (nubes P2P de Dahua): si el equipo está en línea, si acepta el
    túnel P2P sin contraseña, si da video sin clave y si tiene Telnet abierto.
-2. **Equipos de esta red local** (búsqueda por broadcast y, si quieres, por la web de
+2. **Por IP o dominio** (una IP pública, una de la red local o un DDNS, con `:puerto` si
+   no es el de fábrica), sin contraseña: qué puertos responden y quién contesta en ellos
+   (el grabador, el router o un proxy de tu red), si es un Dahua y su número de serie (por
+   la web), video sin clave, Telnet y, con esa serie, P2P sin contraseña. En una IP pública
+   avisa si el acceso del propio equipo (NetSDK o su web) está abierto en internet; en la
+   red local saca además modelo, firmware y CVE por el broadcast.
+3. **Equipos de esta red local** (búsqueda por broadcast y, si quieres, por la web de
    todo el segmento): modelo, firmware, vulnerabilidades (CVE) que le afectan por modelo y
    versión, si está sin inicializar y, por su serie, si tiene P2P sin contraseña.
-3. **Auditoría completa con usuario y contraseña** (por serie, IP o una lista en Excel):
+4. **Auditoría completa con usuario y contraseña** (por serie, IP o una lista en Excel):
    lo mismo que el informe del Dahua Auditor, pero sin ofrecer correcciones.
-4. **Actualizar la lista de vulnerabilidades** (`cve_dahua.json`) desde NVD (NIST) y el
+5. **Actualizar la lista de vulnerabilidades** (`cve_dahua.json`) desde NVD (NIST) y el
    catálogo KEV de CISA.
 
 Además:
