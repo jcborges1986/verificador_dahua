@@ -7344,13 +7344,21 @@ def _probar_puertos_ip_publica(ip_publica, puertos, timeout=3.0, max_hilos=8):
     return f"Ningún puerto responde desde internet en {ip_publica}" + extra
 
 
-def _probar_exposicion_publica(ip_publica, puertos):
-    """Para el informe: los puertos del equipo más los ~100 típicos (visto real
-    31/10/2026: el 5004 publicado solo apareció con la lista de típicos). La
-    lista larga de puertos sin respuesta se resume en un número."""
+# Lo que dice el informe cuando solo se probaron los puertos del equipo.
+NOTA_SIN_TIPICOS = ("otros puertos de esa IP: no probados (el permiso cubre el equipo, no "
+                    "toda la IP pública del cliente)")
+
+
+def _probar_exposicion_publica(ip_publica, puertos, tipicos=False):
+    """Para el informe: los puertos del equipo y, solo si se pide ('tipicos', con permiso
+    para toda la IP pública del cliente), los ~100 típicos (visto real 31/10/2026: el
+    5004 publicado solo apareció con la lista de típicos). Decisión 10/12/2026: detrás
+    del router puede haber otros aparatos del cliente que el permiso no cubre, y cien
+    puertos seguidos parecen un ataque. La lista larga sin respuesta va en un número."""
     puertos = dict(puertos)
-    for p in _PUERTOS_TIPICOS:
-        puertos.setdefault(p, "típico")
+    if tipicos:
+        for p in _PUERTOS_TIPICOS:
+            puertos.setdefault(p, "típico")
     print(f"[i] Probando desde internet {len(puertos)} puerto(s) en la IP pública "
           f"{ip_publica} (unos 15 s)...")
     texto = _probar_puertos_ip_publica(ip_publica, puertos, max_hilos=32)
@@ -7359,6 +7367,8 @@ def _probar_exposicion_publica(ip_publica, puertos):
         if parte.startswith("sin respuesta: ") and parte.count(",") >= 12:
             parte = f"sin respuesta: los otros {parte.count(',') + 1} puertos probados"
         partes.append(parte)
+    if not tipicos:
+        partes.append(NOTA_SIN_TIPICOS)
     return " | ".join(partes)
 
 
@@ -13595,6 +13605,17 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
               "(Telnet, SSH, RTSP, ONVIF, Dahua NetSDK 37777/37778, UPnP; en equipos P2P, "
               "qué puertos responden desde internet en su IP pública - agrega unos "
               "segundos por equipo) (s/n)? ", not consolidado):
+            # Los ~100 puertos típicos de la IP pública, solo si se pide (decisión
+            # 10/12/2026): en --reporte y en la opción 11 lo dice la portada
+            # («puertos_tipicos», por defecto no); a mano, se pregunta si hace falta.
+            if auto is not None:
+                tipicos = bool(auto.get("puertos_tipicos"))
+            elif any(d.get('ip_publica') for d in resultados):
+                tipicos = si("¿Probar también los ~100 puertos típicos de la IP pública? Detrás "
+                             "del router puede haber otros aparatos del cliente: solo con "
+                             "permiso para toda la IP (s/N): ", False)
+            else:
+                tipicos = False
             for dev in resultados:
                 ip = dev.get('ip_lan') or dev.get('destino')
                 # Equipo por P2P: no hay IP local que escanear, pero si la nube
@@ -13604,7 +13625,8 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
                 if ip_publica and (str(dev.get('destino', '')).startswith("P2P")
                                    or str(ip).startswith("127.")):
                     puertos = _puertos_a_probar_en_ip_publica(dev)
-                    dev['exposicion_ip_publica'] = _probar_exposicion_publica(ip_publica, puertos)
+                    dev['exposicion_ip_publica'] = _probar_exposicion_publica(ip_publica, puertos,
+                                                                              tipicos)
                     continue
                 # No hay IP real para escanear en resultados P2P (solo se
                 # conoce el número de serie, la IP la resuelve la nube de Dahua).
@@ -13655,7 +13677,8 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
                         puertos.setdefault(int(dev.get('puerto')), "NetSDK (usado para auditar)")
                     except (TypeError, ValueError):
                         pass
-                    dev['exposicion_ip_publica'] = _probar_exposicion_publica(ip_publica, puertos)
+                    dev['exposicion_ip_publica'] = _probar_exposicion_publica(ip_publica, puertos,
+                                                                              tipicos)
 
         # Shodan InternetDB (sin clave) y DNS del equipo.
         for dev in resultados:
@@ -16760,8 +16783,12 @@ def opcion_reporte_rapido(sdk_manager, modo_seguridad):
         usuario, password = pedir_credenciales()
     _pedir_credenciales_camaras(usuario, password)
     cliente, tecnico, sitio, destinatario = _pedir_cliente_y_tecnico()
+    tipicos = _entrada(
+        "¿Probar también los ~100 puertos típicos de la IP pública del equipo? Detrás del "
+        "router puede haber otros aparatos del cliente: solo con permiso para toda la IP "
+        "(s/N): ").strip().lower() in ("s", "si", "sí")
     portada = {"cliente": cliente, "autor": tecnico, "sitio": sitio,
-               "destinatario": destinatario,
+               "destinatario": destinatario, "puertos_tipicos": tipicos,
                # opción 11: hay alguien delante (ver _hay_operador_un_equipo)
                "_operador_presente": True}
     hubo = False

@@ -350,8 +350,15 @@ class VentanaPortable(tk.Tk):
         tk.Checkbutton(m, text="P2P sin contraseña, con su serie (necesita Internet)",
                        variable=self.var_nube_ip, bg="white", activebackground="white",
                        font=("Segoe UI", 9)).pack(anchor="w", padx=8, pady=(6, 0))
-        self._nota(m, "Sin contraseña: qué puertos responden y quién contesta, video sin clave "
-                      "y Telnet. En una IP pública es lo que ve cualquiera desde internet.")
+        # Decisión 10/12/2026: por defecto solo los puertos del equipo; los ~100 típicos,
+        # a propósito y con permiso para toda la IP (detrás puede haber otros aparatos).
+        self.var_tipicos_ip = tk.BooleanVar(value=False)
+        tk.Checkbutton(m, text="También los ~100 puertos típicos de la IP pública (permiso "
+                               "para toda la IP)", variable=self.var_tipicos_ip, bg="white",
+                       activebackground="white", font=("Segoe UI", 9), justify="left",
+                       wraplength=int(260 * self.escala)).pack(anchor="w", padx=8, pady=(2, 0))
+        self._nota(m, "Sin contraseña: qué puertos del equipo responden y quién contesta, video "
+                      "sin clave y Telnet. En una IP pública es lo que ve cualquiera desde internet.")
 
         # -- red local
         m = self.marco_red
@@ -912,10 +919,11 @@ class VentanaPortable(tk.Tk):
                                    "registro de la autorización.", parent=self)
             return
         cliente = self.var_cliente.get().strip().upper() or None
+        tipicos = self.var_tipicos_ip.get()
         autorizacion = portable.autorizar_ips([h for h, _p in objetivos], cliente, tecnico,
-                                              self.var_autorizo.get())
+                                              self.var_autorizo.get(), tipicos=tipicos)
         if autorizacion is None:
-            messagebox.showwarning("Autorización", portable.AVISO_IP + "\n\nSi lo tienes, "
+            messagebox.showwarning("Autorización", portable.aviso_ip(tipicos) + "\n\nSi lo tienes, "
                                    "escribe AUTORIZO (en mayúsculas).", parent=self)
             return
         _ns().log.info("Portable (ventana): por IP %s, autorizado por %s (%s) a las %s",
@@ -1016,7 +1024,8 @@ class VentanaPortable(tk.Tk):
         portada = {"cliente": self.var_cliente.get().strip().upper() or None,
                    "autor": self.var_tecnico.get().strip().upper() or None,
                    "sitio": self.var_sitio.get().strip().upper() or None,
-                   "destinatario": self.var_destinatario.get().strip().upper() or None}
+                   "destinatario": self.var_destinatario.get().strip().upper() or None,
+                   "puertos_tipicos": getattr(d, "tipicos", False) is True}
         varios = len(objetivos) > 1
         if not varios:
             # Con un solo equipo hay alguien delante: «Qué vería un atacante desde el
@@ -1413,6 +1422,7 @@ class _DialogoAuditoria(simpledialog.Dialog):
         self.usuario = usuario or "admin"
         self.foco_clave = foco_clave
         self.resultado = None
+        self.tipicos = False   # los ~100 puertos típicos de la IP pública (decisión 10/12/2026)
         super().__init__(padre, "Auditoría completa con contraseña")
 
     def body(self, m):
@@ -1436,6 +1446,12 @@ class _DialogoAuditoria(simpledialog.Dialog):
             self.vars.append(var)
             if i == (3 if self.inicial or self.foco_clave else 1):
                 self._foco = e
+        self.var_tipicos = tk.BooleanVar(value=False)
+        tk.Checkbutton(m, text="Probar también los ~100 puertos típicos de su IP pública "
+                               "(detrás del router puede haber otros aparatos: solo con "
+                               "permiso para toda la IP del cliente)",
+                       variable=self.var_tipicos, justify="left", wraplength=420).grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         return self._foco
 
     def validate(self):
@@ -1449,6 +1465,7 @@ class _DialogoAuditoria(simpledialog.Dialog):
     def apply(self):
         texto, usuario, _ = (v.get().strip() for v in self.vars)
         self.resultado = (texto, usuario, self.vars[2].get())
+        self.tipicos = bool(self.var_tipicos.get())
 
 
 def main():

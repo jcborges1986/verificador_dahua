@@ -2925,7 +2925,7 @@
 "python sdk_dahua.py --zip <ruta del .zip descargado>": "python sdk_dahua.py --zip <path of the downloaded .zip>",
 "usar un .zip del NetSDK ya descargado": "use an already downloaded NetSDK .zip",
 "2. Por IP o dominio, pública o de la red local (puertos, video sin clave, P2P)": "2. By IP or domain, public or on the local network (ports, video without key, P2P)",
-"Por IP se prueba desde este PC qué puertos responden en cada equipo y quién contesta en ellos (sin probar contraseñas ni cambiar nada) y, si se sabe su número de serie, si abre el P2P sin contraseña. Solo con permiso del dueño de esos equipos.": "By IP, this PC tests which ports answer on each device and what answers on them (without trying passwords or changing anything) and, if its serial number is known, whether it opens P2P without a password. Only with the permission of the devices' owner.",
+"Por IP se prueba desde este PC qué puertos del equipo responden y quién contesta en ellos (sin probar contraseñas ni cambiar nada) y, si se sabe su número de serie, si abre el P2P sin contraseña. Solo con permiso del dueño de esos equipos.": "By IP, this PC tests which of the device's ports answer and what answers on them (without trying passwords or changing anything) and, if its serial number is known, whether it opens P2P without a password. Only with the permission of the devices' owner.",
 "Escribe una o varias IP o dominios (separados por espacios o comas), con": "Type one or more IPs or domains (separated by spaces or commas), with",
 ":puerto si no es el de fábrica. Ej.: 203.0.113.10:5004, 192.168.1.108": ":port if it is not the factory one. E.g.: 203.0.113.10:5004, 192.168.1.108",
 "IP o dominio:": "IP or domain:",
@@ -2955,7 +2955,7 @@
 "Red local": "Local network",
 "IP o dominio, con :puerto si no es el de fábrica (varios, uno por línea o separados por comas)": "IP or domain, with :port if it is not the factory one (several, one per line or separated by commas)",
 "P2P sin contraseña, con su serie (necesita Internet)": "P2P without password, with its serial (needs Internet)",
-"Sin contraseña: qué puertos responden y quién contesta, video sin clave y Telnet. En una IP pública es lo que ve cualquiera desde internet.": "Without a password: which ports answer and what answers, video without key and Telnet. On a public IP this is what anyone sees from the internet.",
+"Sin contraseña: qué puertos del equipo responden y quién contesta, video sin clave y Telnet. En una IP pública es lo que ve cualquiera desde internet.": "Without a password: which of the device's ports answer and what answers, video without key and Telnet. On a public IP this is what anyone sees from the internet.",
 "Solo con permiso del dueño de esos equipos. SOLO MIRANDO: se prueban sus puertos, sin contraseñas y sin cambiar nada. Escribe AUTORIZO:": "Only with the permission of the owner of those devices. LOOK-ONLY: their ports are tested, without passwords and without changing anything. Type AUTORIZO:",
 "▶ Comprobar la IP": "▶ Check the IP",
 "Escribe al menos una IP o un dominio, con :puerto si no es el de fábrica (ej. 203.0.113.10:5004).": "Type at least one IP or domain, with :port if it is not the factory one (e.g. 203.0.113.10:5004).",
@@ -2964,5 +2964,12 @@
 "IP de red local": "Local network IP",
 "Puertos:": "Ports:",
 "Sin contraseña no se ve el firmware (ni sus CVE), los usuarios ni las contraseñas débiles: «Auditoría completa con contraseña».": "Without a password you cannot see the firmware (or its CVEs), the users or weak passwords: «Full audit with password».",
-"Dahua (su web)": "Dahua (its web interface)"
+"Dahua (su web)": "Dahua (its web interface)",
+"otros puertos de esa IP: no probados (el permiso cubre el equipo, no toda la IP pública del cliente)": "other ports of that IP: not tested (the permission covers the device, not the client's whole public IP)",
+"Además se prueban los ~100 puertos típicos de las IP públicas: detrás del router puede haber otros aparatos del cliente, así que el permiso tiene que cubrir toda esa IP, no solo el grabador.": "The ~100 typical ports of the public IPs are also tested: there may be other client devices behind the router, so the permission must cover that whole IP, not just the recorder.",
+"¿Probar también los ~100 puertos típicos de las IP públicas? Detrás del router puede haber otros aparatos del cliente: solo con permiso para toda la IP (s/N):": "Also test the ~100 typical ports of the public IPs? There may be other client devices behind the router: only with permission for the whole IP (y/N):",
+"¿Probar también los ~100 puertos típicos de la IP pública del equipo? Detrás del router puede haber otros aparatos del cliente: solo con permiso para toda la IP (s/N):": "Also test the ~100 typical ports of the device's public IP? There may be other client devices behind the router: only with permission for the whole IP (y/N):",
+"¿Probar también los ~100 puertos típicos de la IP pública? Detrás del router puede haber otros aparatos del cliente: solo con permiso para toda la IP (s/N):": "Also test the ~100 typical ports of the public IP? There may be other client devices behind the router: only with permission for the whole IP (y/N):",
+"También los ~100 puertos típicos de la IP pública (permiso para toda la IP)": "Also the ~100 typical ports of the public IP (permission for the whole IP)",
+"Probar también los ~100 puertos típicos de su IP pública (detrás del router puede haber otros aparatos: solo con permiso para toda la IP del cliente)": "Also test the ~100 typical ports of its public IP (there may be other devices behind the router: only with permission for the client's whole IP)"
 }

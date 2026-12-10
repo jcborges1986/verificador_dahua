@@ -61,7 +61,10 @@ audit.
    serial number (from its web interface), video without credentials, Telnet and, with that
    serial, P2P without a password. On a public IP it warns if the device's own access
    (NetSDK or its web interface) is open to the internet; on the local network it also gets
-   model, firmware and CVEs through the broadcast.
+   model, firmware and CVEs through the broadcast. By default it only tests the device's
+   ports (Dahua's factory ones and the one you type); the ~100 typical ports of a public IP
+   only if you tick it, since there may be other client devices behind the router and the
+   permission must cover the whole IP. The full audit follows the same rule.
 3. **Devices on this local network** (broadcast discovery and, optionally, through the web
    interface of the whole segment): model, firmware, vulnerabilities (CVEs) that affect it
    by model and version, whether it is uninitialized and, by its serial, whether it has P2P

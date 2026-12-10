@@ -27,8 +27,9 @@ def silencio(funcion, *args, **kwargs):
         return funcion(*args, **kwargs)
 
 
-def autorizacion(*hosts):
-    return portable.autorizar_ips(list(hosts), "CLIENTE", "PEDRO", "AUTORIZO", AHORA)
+def autorizacion(*hosts, tipicos=False):
+    return portable.autorizar_ips(list(hosts), "CLIENTE", "PEDRO", "AUTORIZO", AHORA,
+                                  tipicos=tipicos)
 
 
 class Base(unittest.TestCase):
@@ -89,9 +90,9 @@ class Objetivos(unittest.TestCase):
 
 class Autorizacion(Base):
     def test_sin_autorizo_no_prueba_nada(self):
-        for respuestas in (["192.0.2.50", "PEDRO", "", ""],          # Enter
-                           ["192.0.2.50", "PEDRO", "", "autorizo"],  # minúsculas
-                           ["192.0.2.50", "", "", "AUTORIZO"]):     # sin técnico
+        for respuestas in (["192.0.2.50", "PEDRO", "", "", ""],          # Enter
+                           ["192.0.2.50", "PEDRO", "", "s", "autorizo"],  # minúsculas
+                           ["192.0.2.50", "", "", "", "AUTORIZO"]):      # sin técnico
             r = iter(respuestas)
             self.assertIsNone(silencio(
                 portable.verificar_por_ip, lambda p: next(r),
@@ -137,13 +138,15 @@ class IpPublica(Base):
             pedidos.append(seriales)
             return [{"sn": "AB12CD34EF56", "estado": "en_linea", "nube": "easy4ip",
                      "p2pwn": "VULNERABLE", "rtsp_sin_clave": "no", "telnet": "cerrado"}]
-        r = iter([f"{PUBLICA}:5004", "PEDRO", "CLIENTE X", "AUTORIZO", ""])
+        r = iter([f"{PUBLICA}:5004", "PEDRO", "CLIENTE X", "s", "AUTORIZO", ""])
         filas, ruta = silencio(
             portable.verificar_por_ip, lambda p: next(r), ahora=AHORA, sondear=sondear,
             nube=nube, rtsp=lambda ip: "RTSP RESPONDE SIN PEDIR CREDENCIALES (200 OK)")
         (f,) = filas
-        # El 5004 escrito se probó, y además los típicos de una IP pública.
+        # El 5004 escrito se probó y, porque se pidió, los típicos de la IP pública.
         self.assertIn("5004", f["puertos"])
+        self.assertTrue(f["puertos_tipicos"])
+        self.assertIn("los otros", f["puertos"])
         self.assertTrue(f["puertos"].startswith("ABIERTOS DESDE INTERNET"))
         self.assertEqual(sorted(f["puertos_abiertos"]), [23, 80, 554, 5004, 37777])
         self.assertEqual(sondeos, [(PUBLICA, 5004)])   # el escrito, primero
@@ -177,7 +180,7 @@ class IpPublica(Base):
         def nube(seriales):
             pedidos.append(seriales)
             return []
-        f = silencio(portable.revisar_ip, PUBLICA, None, autorizacion(PUBLICA),
+        f = silencio(portable.revisar_ip, PUBLICA, None, autorizacion(PUBLICA, tipicos=True),
                      sondear=lambda ip, p: sondeos.append(p), nube=nube,
                      rtsp=lambda ip: "RTSP exige autenticación (401), como corresponde")
         self.assertEqual(sondeos, [443])   # también por HTTPS
@@ -199,6 +202,42 @@ class IpPublica(Base):
             r = netsd.sondear_dahua_sin_clave(PUBLICA, 443)
         self.assertTrue(urls[0].startswith(f"https://{PUBLICA}:443/"))
         self.assertEqual(r["serial"], "ZZ0A000PAJ00001")
+
+    def test_por_defecto_solo_los_puertos_del_equipo(self):
+        """Decisión 10/12/2026: detrás del router puede haber otros aparatos del cliente; sin
+        permiso para toda la IP no se prueban los ~100 típicos."""
+        probados = []
+
+        def probar(ip, puertos):
+            probados.append(set(puertos))
+            return f"Ningún puerto responde desde internet en {ip}"
+        f = silencio(portable.revisar_ip, PUBLICA, 5004, autorizacion(PUBLICA), probar=probar,
+                     sondear=lambda *a: None, nube=lambda s: [])
+        self.assertEqual(probados, [set(portable.PUERTOS_POR_IP) | {5004}])
+        self.assertFalse(f["puertos_tipicos"])
+        self.assertIn(netsd.NOTA_SIN_TIPICOS, f["puertos"])
+        # Con permiso para toda la IP, sí.
+        silencio(portable.revisar_ip, PUBLICA, None, autorizacion(PUBLICA, tipicos=True),
+                 probar=probar, sondear=lambda *a: None, nube=lambda s: [])
+        self.assertTrue(set(netsd._PUERTOS_TIPICOS) <= probados[1])
+
+    def test_ip_local_nunca_los_tipicos(self):
+        probados = []
+
+        def probar(ip, puertos):
+            probados.append(set(puertos))
+            return f"Ningún puerto responde desde internet en {ip}"
+        f = silencio(portable.revisar_ip, "192.168.1.20", None,
+                     autorizacion("192.168.1.20", tipicos=True), probar=probar,
+                     sondear=lambda *a: None, nube=lambda s: [])
+        self.assertEqual(probados, [set(portable.PUERTOS_POR_IP)])
+        self.assertNotIn(netsd.NOTA_SIN_TIPICOS, f["puertos"])
+
+    def test_el_aviso_dice_que_el_permiso_es_para_toda_la_ip(self):
+        self.assertNotIn("toda esa IP", portable.aviso_ip())
+        self.assertIn("toda esa IP", portable.aviso_ip(True))
+        self.assertIn("puertos típicos", autorizacion(PUBLICA, tipicos=True)["texto"])
+        self.assertFalse(autorizacion(PUBLICA)["tipicos"])
 
     def test_netsdk_en_otro_puerto(self):
         """Visto real 31/10/2026: NetSDK y web en el mismo 5004 publicado."""
@@ -307,6 +346,36 @@ class CsvSinFormulas(Base):
             self.assertNotIn(valor[:1], ("=", "@"), valor)
 
 
+class AuditoriaCompleta(unittest.TestCase):
+    """La misma regla en la auditoría completa (decisión 10/12/2026)."""
+    def _probados(self, tipicos):
+        vistos = []
+
+        def probar(ip, puertos, max_hilos=8):
+            vistos.append(set(puertos))
+            return f"Ningún puerto responde desde internet en {ip}"
+        with mock.patch.object(netsd, "_probar_puertos_ip_publica", side_effect=probar):
+            texto = silencio(netsd._probar_exposicion_publica, PUBLICA,
+                             {37777: "NetSDK", 80: "HTTP"}, tipicos)
+        return vistos[0], texto
+
+    def test_sin_pedirlo_solo_los_del_equipo(self):
+        puertos, texto = self._probados(False)
+        self.assertEqual(puertos, {37777, 80})
+        self.assertIn(netsd.NOTA_SIN_TIPICOS, texto)
+
+    def test_pedido_con_los_tipicos(self):
+        puertos, texto = self._probados(True)
+        self.assertTrue(set(netsd._PUERTOS_TIPICOS) <= puertos)
+        self.assertNotIn(netsd.NOTA_SIN_TIPICOS, texto)
+
+    def test_la_nota_no_cambia_la_alerta(self):
+        texto = ("ABIERTOS DESDE INTERNET en 203.0.113.10: 37777 (NetSDK) | "
+                 + netsd.NOTA_SIN_TIPICOS)
+        self.assertTrue(netsd._evaluar_puertos_abiertos_internet(texto).startswith(
+            "LOGIN DEL EQUIPO ABIERTO EN INTERNET: 37777 (NetSDK);"))
+
+
 class Menu(unittest.TestCase):
     def test_opcion_2_es_por_ip(self):
         gestor = mock.Mock()
@@ -373,6 +442,7 @@ class Ventana(Base):
 
         def revisar(objetivos, aut, comprobar_nube=True, sdk_manager=None):
             vistos.update(objetivos=objetivos, aut=aut, nube=comprobar_nube)
+            self.assertFalse(aut["tipicos"])   # la casilla, desmarcada por defecto
             return [{"ip": "192.0.2.50", "origen": "ip", "responde": True, "es_dahua": "Dahua",
                      "cve_afectado": [], "cve_posible": []}]
 

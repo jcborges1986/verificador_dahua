@@ -58,7 +58,11 @@ mismas funciones que una auditoría real.
    (el grabador, el router o un proxy de tu red), si es un Dahua y su número de serie (por
    la web), video sin clave, Telnet y, con esa serie, P2P sin contraseña. En una IP pública
    avisa si el acceso del propio equipo (NetSDK o su web) está abierto en internet; en la
-   red local saca además modelo, firmware y CVE por el broadcast.
+   red local saca además modelo, firmware y CVE por el broadcast. Por defecto solo prueba
+   los puertos del equipo (los de fábrica de Dahua y el que escribas); los ~100 puertos
+   típicos de una IP pública, solo si lo marcas, porque detrás del router puede haber otros
+   aparatos del cliente y el permiso tiene que cubrir toda la IP. La auditoría completa
+   sigue la misma regla.
 3. **Equipos de esta red local** (búsqueda por broadcast y, si quieres, por la web de
    todo el segmento): modelo, firmware, vulnerabilidades (CVE) que le afectan por modelo y
    versión, si está sin inicializar y, por su serie, si tiene P2P sin contraseña.

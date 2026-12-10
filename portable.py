@@ -1224,15 +1224,24 @@ def verificar_seriales(preguntar=None, nube=None, ahora=None):
 # serie, el P2P sin contraseña. En la red local, además, modelo y firmware por el
 # broadcast (y con eso, las CVE). Sin contraseña no hay firmware de una IP pública.
 # ---------------------------------------------------------------------------
-# Lo que se prueba siempre; en una IP pública, además, los ~100 típicos (visto real
+# Lo que se prueba siempre: los puertos de fábrica del propio equipo y el que se escriba.
+# Los ~100 típicos de una IP pública, solo si se pide con permiso para toda la IP
+# (decisión 10/12/2026: detrás del router puede haber otros aparatos; visto real
 # 31/10/2026: un 5004 publicado solo apareció con la lista de típicos).
 PUERTOS_POR_IP = {80: "HTTP", 443: "HTTPS", 8080: "HTTP", 554: "RTSP", 37777: "NetSDK",
                   37778: "NetSDK TLS", 23: "Telnet", 22: "SSH"}
 MAX_IPS = 32
 
-AVISO_IP = ("Por IP se prueba desde este PC qué puertos responden en cada equipo y quién "
+AVISO_IP = ("Por IP se prueba desde este PC qué puertos del equipo responden y quién "
             "contesta en ellos (sin probar contraseñas ni cambiar nada) y, si se sabe su número "
             "de serie, si abre el P2P sin contraseña. Solo con permiso del dueño de esos equipos.")
+AVISO_IP_TIPICOS = ("Además se prueban los ~100 puertos típicos de las IP públicas: detrás del "
+                    "router puede haber otros aparatos del cliente, así que el permiso tiene que "
+                    "cubrir toda esa IP, no solo el grabador.")
+
+
+def aviso_ip(tipicos=False):
+    return AVISO_IP + (" " + AVISO_IP_TIPICOS if tipicos else "")
 
 
 def objetivos_ip_de_texto(texto):
@@ -1287,17 +1296,19 @@ def es_ip_publica(ip):
         return False
 
 
-def autorizar_ips(hosts, cliente, tecnico, respuesta, ahora=None):
+def autorizar_ips(hosts, cliente, tecnico, respuesta, ahora=None, tipicos=False):
     """La autorización de «Por IP»: el técnico y AUTORIZO, como en las otras dos.
-    Cubre solo esas IPs o dominios. Devuelve el registro o None."""
+    Cubre solo esas IPs o dominios y, con 'tipicos', también los ~100 puertos típicos de
+    las que sean públicas (toda la IP, no solo el equipo). Devuelve el registro o None."""
     if not idioma.es_autorizo(respuesta) or not (tecnico or "").strip() or not hosts:
         return None
     ahora = ahora or datetime.now()
     return {"objetivos": [str(h).lower() for h in hosts], "cliente": cliente,
             "tecnico": tecnico.strip(), "fecha": f"{ahora:%Y-%m-%d %H:%M:%S}",
-            "t": ahora.timestamp(),
+            "t": ahora.timestamp(), "tipicos": bool(tipicos),
             "texto": "El técnico confirma tener permiso del dueño de estos equipos para "
-                     "comprobarlos por su IP."}
+                     "comprobarlos por su IP" + (" y para probar los puertos típicos de "
+                                                  "toda la IP pública." if tipicos else ".")}
 
 
 def comprobar_autorizacion_ip(autorizacion, host):
@@ -1384,14 +1395,18 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
     puertos = dict(PUERTOS_POR_IP)
     if puerto:
         puertos.setdefault(puerto, "pedido")
-    if publica:
+    tipicos = publica and bool(autorizacion.get("tipicos"))
+    if tipicos:
         for p in ns._PUERTOS_TIPICOS:
             puertos.setdefault(p, "típico")
     print(f"[i] {host}{f' ({ip})' if fila['host'] else ''}: probando {len(puertos)} puerto(s) "
           f"{'desde internet (IP pública)' if publica else '(IP de red local)'}...")
     texto = probar(ip, puertos)
     abiertos, dudosos = _puertos_de_texto(texto)
-    fila.update(puertos=_resumir_sin_respuesta(texto if publica else _texto_puertos_local(texto)),
+    resumen = _resumir_sin_respuesta(texto if publica else _texto_puertos_local(texto))
+    if publica and not tipicos:
+        resumen += " | " + ns.NOTA_SIN_TIPICOS
+    fila.update(puertos=resumen, puertos_tipicos=tipicos,
                 puertos_abiertos=abiertos, no_concluyente=dudosos,
                 responde=bool(abiertos or dudosos), tcp_37777=37777 in abiertos)
     # Lo grave en una IP pública: el propio acceso del equipo (NetSDK o su web) abierto
@@ -1551,7 +1566,8 @@ def guardar_csv_ip(filas, autorizacion, ahora=None):
         with open(ruta, "w", newline="", encoding="utf-8-sig") as fh:
             w = csv.writer(fh, delimiter=";")
             w.writerow(["ip", "dominio", "tipo_ip", "numero_serie", "modelo", "firmware",
-                        "estado_inicializacion", "es_dahua", "web", "puertos", "puerto_netsdk",
+                        "estado_inicializacion", "es_dahua", "web", "puertos",
+                        "puertos_tipicos_probados", "puerto_netsdk",
                         "cve_afectan", "cve_kev", "cve_posibles", "p2p_en_linea", "nube",
                         "p2pwn", "video_sin_clave", "telnet", "hallazgos", "autorizado_por",
                         "cliente", "fecha_autorizacion", "consultado"])
@@ -1565,7 +1581,7 @@ def guardar_csv_ip(filas, autorizacion, ahora=None):
                     f.get("ip", ""), f.get("host", ""), tipo, f.get("serial", ""),
                     f.get("modelo", ""), f.get("firmware", ""), f.get("estado_init", ""),
                     f.get("es_dahua", ""), f.get("web", ""), f.get("puertos", ""),
-                    f.get("puerto_netsdk", ""), " ".join(c["cve"] for c in af),
+                    "sí" if f.get("puertos_tipicos") else "no", f.get("puerto_netsdk", ""), " ".join(c["cve"] for c in af),
                     " ".join(c["cve"] for c in af if c.get("kev")),
                     " ".join(c["cve"] for c in f.get("cve_posible") or []),
                     f.get("en_linea", ""), f.get("nube", ""), f.get("p2pwn", ""),
@@ -1594,9 +1610,13 @@ def verificar_por_ip(preguntar=None, sdk_manager=None, ahora=None, **pruebas):
         return None
     tecnico = preguntar("Nombre del técnico (para el registro): ").strip()
     cliente = preguntar("Cliente (Enter = sin nombre): ").strip() or None
-    print(f"\n[?] {AVISO_IP}")
+    tipicos = preguntar(
+        "¿Probar también los ~100 puertos típicos de las IP públicas? Detrás del router puede "
+        "haber otros aparatos del cliente: solo con permiso para toda la IP (s/N): "
+    ).strip().lower() in ("s", "si", "sí")
+    print(f"\n[?] {aviso_ip(tipicos)}")
     autorizacion = autorizar_ips([h for h, _p in objetivos], cliente, tecnico, preguntar(
-        "    Si tienes ese permiso, escribe AUTORIZO (Enter = no): "), ahora)
+        "    Si tienes ese permiso, escribe AUTORIZO (Enter = no): "), ahora, tipicos)
     if autorizacion is None:
         print("[i] Sin autorización (y sin el nombre del técnico) no se comprueba nada.")
         return None
