@@ -91,7 +91,8 @@ def texto_cve(fila):
 
 def _si_no(valor, si, no=("no", "cerrado", "no vulnerable")):
     if valor in si:
-        return "SÍ"
+        import idioma   # las celdas de la tabla no pasan por la traducción de Tk
+        return "YES" if idioma.es_ingles() else "SÍ"
     if valor in no:
         return "no"
     return "—" if not valor else "?"
@@ -387,11 +388,18 @@ class VentanaPortable(tk.Tk):
         abajo = tk.Frame(izq, bg="white")
         abajo.pack(side="bottom", fill="x", pady=(0, 12))
         self._bloque_autorizacion(abajo)
-        self.btn_serie = self._boton(abajo, "▶ Comprobar", self.comprobar_series, primario=True)
-        self.btn_ip = self._boton(abajo, "▶ Comprobar la IP", self.comprobar_ip, primario=True)
-        self.btn_red = self._boton(abajo, "▶ Revisar la red", self.revisar_red, primario=True)
-        self.btn_completa = self._boton(abajo, "🔐 Auditoría completa con contraseña…",
-                                        lambda: self.auditoria_completa(self._filas_elegidas()))
+        # Si el texto no cabe a lo ancho del panel (letra más grande en otro PC, o el
+        # inglés), pasa a dos líneas en vez de cortarse.
+        ajuste = {"wraplength": int(250 * self.escala)}
+        self.btn_serie = self._boton(abajo, "▶ Comprobar", self.comprobar_series, primario=True,
+                                     **ajuste)
+        self.btn_ip = self._boton(abajo, "▶ Comprobar la IP", self.comprobar_ip, primario=True,
+                                  **ajuste)
+        self.btn_red = self._boton(abajo, "▶ Revisar la red", self.revisar_red, primario=True,
+                                   **ajuste)
+        self.btn_completa = self._boton(abajo, "🔐 Auditoría completa con contraseña",
+                                        lambda: self.auditoria_completa(self._filas_elegidas()),
+                                        **ajuste)
         self.btn_completa.pack(fill="x", side="bottom", padx=12, pady=(8, 0))
         self._cambio_modo()
 
@@ -1144,7 +1152,11 @@ class VentanaPortable(tk.Tk):
 
     def ayuda(self):
         carpeta = _ns()._carpeta_programa()
-        for nombre in (portable.MANUAL, "LEEME.txt", "README.md"):
+        import idioma
+        # El manual del idioma de la ventana; si falta, el otro.
+        manuales = ((portable.MANUAL_EN, portable.MANUAL) if idioma.es_ingles()
+                    else (portable.MANUAL, portable.MANUAL_EN))
+        for nombre in manuales + ("LEEME.txt", "README.md"):
             ruta = os.path.join(carpeta, nombre)
             if os.path.exists(ruta):
                 self._abrir(ruta)

@@ -59,9 +59,12 @@ CARPETA_VERIFICADOR = "verificador"
 # también las de los modelos de video, que el verificador no usa.
 DEL_VERIFICADOR = (NOMBRE_EXE, "_internal", "dll", "licencias")
 # Lo que se copia del auditor compilado (el resto, nunca).
-MANUAL = "Manual_Verificador_Portable.pdf"   # docs\ en el proyecto; build.bat lo copia a dist
+# El manual en PDF, en español y en inglés: docs\ en el proyecto; build.bat lo copia a dist.
+MANUAL = "Manual_Verificador_Portable.pdf"
+MANUAL_EN = "Manual_Verificador_Portable_en.pdf"
+MANUALES = (MANUAL, MANUAL_EN)
 ENTRADAS = (NOMBRE_EXE, "_internal", "dll", "bin", "cve_dahua.json", "licencias", "version.txt",
-            MANUAL)
+            MANUAL, MANUAL_EN)
 OBLIGATORIAS = (os.path.join(CARPETA_VERIFICADOR, NOMBRE_EXE),
                 os.path.join(CARPETA_VERIFICADOR, "_internal"),
                 os.path.join(CARPETA_VERIFICADOR, "dll"))
@@ -109,11 +112,11 @@ def origen_por_defecto():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "dist", "VerificadorDahua")
 
 
-def ruta_manual_proyecto():
-    """docs\\Manual_Verificador_Portable.pdf del proyecto (corriendo desde netsd.py)."""
+def ruta_manual_proyecto(nombre=MANUAL):
+    """El manual en docs\\ del proyecto (corriendo desde netsd.py)."""
     if getattr(sys, "frozen", False):
         return None
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", MANUAL)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", nombre)
 
 
 def _fuente(origen, nombre):
@@ -199,7 +202,8 @@ Abre una ventana con:
     débiles, puertos, CVE...). Solo mira: no cambia nada en el equipo.
   - Actualizar CVE: baja la lista de vulnerabilidades al día (con Internet).
 Lo mismo en modo texto: {NOMBRE_EXE} --consola
-Manual completo, con imágenes de cada botón: {MANUAL} (botón Ayuda de la ventana).
+Manual completo, con imágenes de cada botón: {MANUAL} (en inglés, {MANUAL_EN}; el
+botón Ayuda de la ventana abre el de su idioma).
 
 Los resultados se guardan en la carpeta "reportes" de este portable (no en el PC donde
 se ejecuta); el registro, en "logs". Copia la carpeta entera: el .exe necesita al lado
@@ -240,11 +244,11 @@ def generar_portable(origen, destino, comprimir=False, ahora=None, avisar=print,
             avisar("[i] Sin la carpeta dll: el NetSDK de Dahua se descarga al abrirlo.")
             continue
         o, d = _fuente(origen, nombre), os.path.join(destino, nombre)
-        if nombre == MANUAL and not os.path.exists(o):
-            o = ruta_manual_proyecto()   # compilado antes de que build.bat lo copiara
+        if nombre in MANUALES and not os.path.exists(o):
+            o = ruta_manual_proyecto(nombre)   # compilado antes de que build.bat lo copiara
         if not o or not os.path.exists(o):
-            if nombre == MANUAL:
-                avisar("[!] No encuentro el manual en PDF: el portable va sin él (está en "
+            if nombre in MANUALES:
+                avisar(f"[!] No encuentro el manual {nombre}: el portable va sin él (está en "
                        "docs\\ del proyecto; build.bat lo copia).")
             if nombre in ("bin", "cve_dahua.json"):
                 avisar(f"[!] No está {nombre} en el auditor: "

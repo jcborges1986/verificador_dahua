@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dahua Verifier - User manual</title>
+<!-- Fuente del manual: generar.ps1 hace las capturas (capturas.py, anotar.py) y el PDF
+     (docs\Manual_Verificador_Portable.pdf). Las imágenes no van al repositorio. -->
+<style>
+@page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1f2937; line-height: 1.45; margin: 0; }
+h1 { font-size: 20pt; color: #1f3a5f; margin: 0 0 6pt; }
+h2 { font-size: 15pt; color: #1f3a5f; border-bottom: 2px solid #1f6feb; padding-bottom: 3pt; margin: 0 0 9pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #1f3a5f; margin: 12pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 6pt; }
+.seccion { page-break-before: always; }
+figure { margin: 8pt 0 10pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; border: 1px solid #c9d1db; }
+figcaption { font-size: 9pt; color: #555; margin-top: 3pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.8pt; page-break-inside: avoid; }
+th { background: #1f3a5f; color: white; text-align: left; padding: 4pt 6pt; font-weight: 600; }
+td { border-bottom: 1px solid #dde2e8; padding: 4pt 6pt; vertical-align: top; }
+.n { display: inline-block; min-width: 17pt; height: 17pt; line-height: 17pt; border-radius: 9pt; background: #d93025; color: white; text-align: center; font-weight: 700; font-size: 9pt; }
+.aviso { background: #fff1d6; border: 1px solid #f2c94c; color: #5c3b00; padding: 7pt 9pt; margin: 8pt 0; page-break-inside: avoid; }
+.nota { background: #eef4ff; border: 1px solid #bcd3f7; color: #0b1f3a; padding: 7pt 9pt; margin: 8pt 0; page-break-inside: avoid; }
+.sem { display: inline-block; width: 11pt; height: 11pt; border-radius: 6pt; vertical-align: -1pt; margin-right: 4pt; border: 1px solid rgba(0,0,0,.15); }
+code, .tecla { font-family: Consolas, monospace; font-size: 9.5pt; background: #eef0f3; padding: 0 3pt; }
+ol, ul { margin: 0 0 8pt 16pt; padding: 0; }
+li { margin-bottom: 3pt; }
+.portada { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+.banda { background: #1f3a5f; color: white; padding: 22pt 22pt 18pt; }
+.banda h1 { color: white; font-size: 28pt; margin: 0; }
+.banda .sub { font-size: 14pt; color: #c9d6e6; margin-top: 4pt; }
+.pie-portada { font-size: 10pt; color: #555; border-top: 1px solid #c9d1db; padding-top: 8pt; }
+.indice li { margin-bottom: 4pt; }
+.dos { display: flex; gap: 14pt; align-items: flex-start; }
+.dos > div { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="portada">
+  <div>
+    <div class="banda">
+      <h1>Dahua Verifier</h1>
+      <div class="sub">Portable vulnerability checker &middot; User manual</div>
+    </div>
+    <figure style="margin-top:18pt"><img src="anotadas/02_resultados_red.png" alt="Verifier window with results"></figure>
+    <p style="font-size:11.5pt">A program you carry on a USB stick to any Windows PC and that, without installing anything,
+    checks whether a client's Dahua recorders and cameras have known security flaws: by their serial number
+    (through Dahua's P2P cloud), by their IP or domain (what can be seen from the internet or from the network)
+    or by finding the devices on the local network the PC is connected to.</p>
+  </div>
+  <div class="pie-portada">
+    Dahua Verifier &middot; Juan Borges &middot; manual version: 10/12/2026<br>
+    The screenshots use made-up sample data (serial numbers, IPs and clients).
+  </div>
+</div>
+
+<!-- CONTENTS -->
+<div class="seccion">
+<h2>Contents</h2>
+<ol class="indice">
+  <li>What it is and what it checks</li>
+  <li>Before you start</li>
+  <li>Formats: a single .exe or a folder</li>
+  <li>Opening the portable on another PC</li>
+  <li>The parts of the window</li>
+  <li>The buttons on the top bar</li>
+  <li>Checking the devices on the local network</li>
+  <li>Reading the results: the traffic light</li>
+  <li>Checking by serial number</li>
+  <li>Checking by IP or domain</li>
+  <li>Full audit with password</li>
+  <li>While it works: progress and log</li>
+  <li>Where the results are saved</li>
+  <li>Common problems</li>
+  <li>Responsible use</li>
+</ol>
+</div>
+
+<!-- 1 -->
+<div class="seccion">
+<h2>1. What it is and what it checks</h2>
+<p>The Dahua Verifier is a portable program to check the security of Dahua recorders and cameras.
+You carry it on a USB stick (or send it by email or link) and it works on any Windows PC <b>without installing anything</b>:
+you open it, check, and when you close it nothing is left on the PC. If you prefer, it can also be installed on the PC
+(section 4). The window is available in <b>English and Spanish</b>.</p>
+<table>
+  <tr><th style="width:34%">Check</th><th style="width:22%">Needs</th><th>What it means</th></tr>
+  <tr><td>Known vulnerabilities (CVEs)</td><td>Local network</td><td>With the model and firmware the device announces on the network, the CVE list (NVD and CISA KEV) is searched for the ones that affect it and the version that fixes them.</td></tr>
+  <tr><td>Uninitialized device</td><td>Local network</td><td>The device is still in its factory state: anyone on the network can set its password and take it over.</td></tr>
+  <tr><td>P2P without password (p2pwn)</td><td>Internet (UDP 8800)</td><td>If Dahua's cloud opens a tunnel to the device without asking for a password, it can be reached from the Internet with just its serial number.</td></tr>
+  <tr><td>Video without password (RTSP)</td><td>Internet</td><td>Only on those that open P2P without a password: whether they also hand over the video without asking for it.</td></tr>
+  <tr><td>Telnet open</td><td>Internet</td><td>Factory maintenance service left open; it is closed by updating the firmware.</td></tr>
+  <tr><td>Device access open to the internet</td><td>Its public IP or domain</td><td>With «By IP» (section 10): if the NetSDK (37777) or the recorder's web interface answer from the internet, anyone can try to get in by guessing passwords.</td></tr>
+  <tr><td>Factory users, weak passwords, ports...</td><td>User and password</td><td>With the «Full audit» (section 11): it reads the configuration and produces the Word report.</td></tr>
+</table>
+<div class="nota"><b>Look-only.</b> Without a password no password is tried and the devices are not entered.
+With a password, the full audit reads the configuration but changes nothing.</div>
+</div>
+
+<!-- 2 -->
+<div class="seccion">
+<h2>2. Before you start</h2>
+<ul>
+  <li><b>64-bit Windows 10 or 11.</b> There is no need to install Python or any other program.</li>
+  <li><b>Single .exe:</b> just copy that file. <b>Folder:</b> copy the whole folder
+      (<code>VerificadorDahua.exe</code> needs <code>_internal</code> and <code>bin</code> next to it);
+      if it came as a .zip, unzip it before opening it.</li>
+  <li><b>The USB stick or folder must be writable:</b> results are saved next to the portable.</li>
+  <li><b>For the local network:</b> the PC must be connected to the same network as the recorders.</li>
+  <li><b>For the serial number:</b> Internet with outgoing UDP to port 8800 (Dahua's clouds). Networks
+      with a proxy or corporate filtering may not let it out.</li>
+  <li><b>For «By IP»:</b> the PC must reach that IP: through the Internet if it is a public IP or a domain, or from
+      the same network if it is a local IP.</li>
+  <li><b>The first time, Internet for Dahua's NetSDK</b> (about 31 MB): the program does not include it and
+      downloads it from Dahua's website when it opens (section 4).</li>
+  <li><b>Permission from the owner of the devices</b>, both to check their network and to check them by serial
+      number or by IP: the window asks for it by typing AUTHORIZE together with the technician's name.</li>
+</ul>
+<div class="aviso"><b>Antivirus and firewall.</b> The program is not signed and <code>bin\dh-fwd.exe</code> opens
+P2P tunnels, so Windows Defender or another antivirus may warn about it or block it; you may need to allow it.
+The first time, the Windows firewall may ask whether to allow network access: accept it,
+or the devices on the local network will not be seen.</div>
+</div>
+
+<div class="seccion">
+<h2>3. Formats: a single .exe or a folder</h2>
+<p>The verifier comes in one of these forms; both do the same:</p>
+<table>
+  <tr><th style="width:30%">Format</th><th>What it is like</th></tr>
+  <tr><td><b>A single .exe file</b><br>(about 45 MB)</td><td><code>VerificadorDahua_YYYYMMDD.exe</code>. The easiest to carry or send:
+  copy that file and double-click it. Each time it opens it gets ready by itself in a few seconds.</td></tr>
+  <tr><td><b>A folder</b><br>(about 90 MB, or a .zip of about 45 MB)</td><td>Copy the whole folder and open
+  <code>VerificadorDahua.exe</code>. It opens a little faster. If it comes as a .zip, unzip it first.</td></tr>
+</table>
+<table>
+  <tr><th style="width:50%">It includes</th><th>It does not include</th></tr>
+  <tr><td>The program and its window, the P2P tunnel (<code>bin\dh-fwd.exe</code>), the vulnerability
+  list (<code>cve_dahua.json</code>), this manual (in English and Spanish), <code>LEEME.txt</code> and the
+  third-party credits and licenses (<code>licencias\TERCEROS.txt</code>).</td>
+  <td>Nothing from Dahua: the <b>NetSDK</b> (its DLLs and its Python module) is Dahua software under its own
+  license and is downloaded the first time (section 4). Nor client data, reports from other checks,
+  passwords or anyone's configuration.</td></tr>
+</table>
+<h3>Checking that it is the original</h3>
+<p>Each verifier comes with its <b>SHA-256 hash</b>: a 64-character code of letters and numbers that changes if a
+single byte of the program is modified. It is in <code>VerificadorDahua_YYYYMMDD.exe.sha256</code> next to the .exe, or in
+<code>HUELLAS.sha256</code> inside the folder. <b>About</b> calculates it when it opens and says whether it
+matches. If it says it <b>does NOT match</b>, someone changed the program: do not use it and ask for a new copy.
+By hand, in PowerShell: <code>Get-FileHash VerificadorDahua_YYYYMMDD.exe</code>.</p>
+</div>
+
+<!-- 4 and 5 -->
+<div class="seccion">
+<h2>4. Opening the portable on another PC</h2>
+<p><b>Single .exe:</b> double-click <code>VerificadorDahua_YYYYMMDD.exe</code>. The notice «Preparando el Verificador
+Dahua...» (preparing; it is shown in Spanish) appears for a few seconds while it is unpacked into a temporary folder, and then the window opens.
+When the window is closed, that temporary folder is deleted: <b>nothing is left on the PC</b>. Results are saved
+next to the .exe, in <code>reportes</code> and <code>logs</code>.</p>
+<figure><img src="anotadas/preparando.png" alt="Preparing" style="max-width:55%"><figcaption>The notice while it gets ready (with the single-file .exe).</figcaption></figure>
+<p><b>Folder:</b> double-click <code>VerificadorDahua.exe</code> in the portable's folder.</p>
+<h3>The first time: Dahua's NetSDK</h3>
+<p>If the <code>dll</code> folder with the NetSDK is not next to the program, a notice explains that it is Dahua
+software under its own license and asks whether to download it. If you accept (you also accept Dahua's terms),
+it downloads it from Dahua's official website (about 31 MB), checks its SHA-256 hash and stores it in the
+<code>dll</code> folder next to the program. From then on it works without Internet. If you do not accept, you can
+do it later by hand: <code>VerificadorDahua.exe --instalar-sdk</code>.</p>
+<p>The window opens <b>maximized and in front</b> of the other programs. For a few seconds the top bar says
+«loading the NetSDK…»; when it says <b>NetSDK ready</b> you can start working.</p>
+<p>To use it without a window, in text mode: <code>VerificadorDahua.exe --consola</code> in the folder version (the same content in a numbered menu).</p>
+<h3>Installing it on the PC (optional)</h3>
+<p>If the client is going to use it often, the green <b>Install on this PC</b> button on the top bar
+installs it for that user, <b>without asking for administrator rights</b>:</p>
+<ul>
+  <li>It is copied to <code>%LOCALAPPDATA%\Programs\Verificador Dahua</code> and appears in the Start menu as
+      «Verificador Dahua» (and on the Desktop, if chosen).</li>
+  <li>Its results are saved in <code>Documents\Verificador Dahua</code>.</li>
+  <li>It is uninstalled from <b>Settings &rarr; Apps</b> («Verificador Dahua»); the results are kept.</li>
+  <li>In the installed program the button no longer appears.</li>
+</ul>
+
+<h2 style="margin-top:14pt">5. The parts of the window</h2>
+<figure><img src="anotadas/partes.png" alt="Parts of the window"><figcaption>The six areas of the window (example after checking a network).</figcaption></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:24%">Area</th><th>What it is for</th></tr>
+  <tr><td><span class="n">A</span></td><td>Top bar</td><td>Program status and the buttons Install on this PC, Update CVE, Results, Help, About and Idioma / Language (section 6).</td></tr>
+  <tr><td><span class="n">B</span></td><td>Left panel</td><td>What to check: <b>By serial</b>, <b>By IP</b> or <b>Local network</b>; below, the technician's and client's details, AUTHORIZE and the full audit with password.</td></tr>
+  <tr><td><span class="n">C</span></td><td>Summary</td><td>How many devices were found and how many of each traffic-light color.</td></tr>
+  <tr><td><span class="n">D</span></td><td>Device table</td><td>One device per row, with its color. Critical ones go first. Click a row to see its details. Above it, <b>Search</b> and <b>Export to Excel</b>.</td></tr>
+  <tr><td><span class="n">E</span></td><td>Details</td><td>What was found on the selected device and its vulnerabilities one by one.</td></tr>
+  <tr><td><span class="n">F</span></td><td>Bottom bar</td><td>Progress, what it is doing at each moment and the Log button.</td></tr>
+</table>
+</div>
+
+<!-- 6 -->
+<div class="seccion">
+<h2>6. The buttons on the top bar</h2>
+<figure><img src="anotadas/cabecera.png" alt="Top bar"></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:24%">Button</th><th>What it does</th></tr>
+  <tr><td><span class="n">1</span></td><td>Status</td><td>Whether the NetSDK loaded («NetSDK ready») and the date of the vulnerability list. Without the NetSDK there is no
+    broadcast discovery or full audit (the <code>dll</code> folder is missing or blocked).</td></tr>
+  <tr><td><span class="n">2</span></td><td>Install on this PC</td><td>Only in the portable that is not installed: installs it on the PC for this user (section 4).</td></tr>
+  <tr><td><span class="n">3</span></td><td>Update CVE</td><td>Downloads the up-to-date vulnerability list from NVD (NIST) and CISA KEV and saves it in the portable. Needs Internet; takes a few seconds.</td></tr>
+  <tr><td><span class="n">4</span></td><td>Results</td><td>Opens the portable's <code>reportes</code> folder, where the CSV files and reports are kept.</td></tr>
+  <tr><td><span class="n">5</span></td><td>Help</td><td>Opens this manual, in the window's language (or <code>LEEME.txt</code>, the usage summary, if the manual is missing).</td></tr>
+  <tr><td><span class="n">6</span></td><td>About</td><td>Program version, date of the CVE list, author, contact, the program's <b>SHA-256 hash</b> (section 3) and the third-party credits and licenses.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>The window's language (English or Spanish) and the country (in the reports, Spain or generic).</td></tr>
+</table>
+<div class="dos">
+  <div><figure><img src="anotadas/06_acerca_de.png" alt="About"><figcaption>The «About» window.</figcaption></figure></div>
+  <div><p style="margin-top:10pt">In <b>About</b> it is worth checking the <b>version</b> when reporting a problem, and the date of the
+  <b>vulnerability list</b>: if it is old, press <b>Update CVE</b> before checking.</p>
+  <p>Below is the program's <b>SHA-256 hash</b>, with the <b>Copy</b> button, and whether it matches the one given
+  when it was generated (in green) or not (in red: the program was changed, do not use it).</p>
+  <p>Under the author's name: <i>Developed by Juan Borges with the help of Claude (Anthropic).</i></p>
+  <p>The <b>Credits and third-party licenses</b> link opens <code>licencias\TERCEROS.txt</code>: the list of
+  everything it contains (Python, Dahua's NetSDK, dh-p2p, dh-fwd and the free libraries), what each one is for
+  and its license. The full text of each license is in the same folder.</p></div>
+</div>
+</div>
+
+<!-- 7 -->
+<div class="seccion">
+<h2>7. Checking the devices on the local network</h2>
+<div class="dos">
+  <div style="flex:0 0 46%"><figure style="margin-top:0"><img src="anotadas/red_local.png" alt="Local network panel"></figure></div>
+  <div>
+    <table>
+      <tr><th style="width:12%"></th><th>Field or button</th></tr>
+      <tr><td><span class="n">1</span></td><td><b>Local network</b>: choose this mode.</td></tr>
+      <tr><td><span class="n">2</span></td><td><b>Network to review</b>: filled in with the PC's network (for example <code>192.168.1.0/24</code>). It can be changed.</td></tr>
+      <tr><td><span class="n">3</span></td><td><b>Also through the web, IP by IP</b>: unticked by default. It tries the 254 addresses one by one (1-2 minutes). Only needed for devices that do not answer the broadcast, for example if broadcast is filtered.</td></tr>
+      <tr><td><span class="n">4</span></td><td><b>P2P without password</b>: with Internet, asks Dahua's cloud whether each device found opens P2P without a password.</td></tr>
+      <tr><td><span class="n">5</span></td><td><b>Technician</b> (required), <b>Customer</b>, <b>Site</b> (where the device is) and <b>Deliver to</b> (who the full audit report is delivered to). They are the same in the three modes; the technician and the client are recorded in the authorization log and in the CSV.</td></tr>
+      <tr><td><span class="n">6</span></td><td><b>AUTHORIZE</b>: typing it in capitals confirms that the client gave permission. Without it nothing is checked. It is cleared after each check.</td></tr>
+      <tr><td><span class="n">7</span></td><td><b>Scan the network</b>: starts.</td></tr>
+      <tr><td><span class="n">8</span></td><td><b>Full audit with password</b>: see section 11.</td></tr>
+    </table>
+  </div>
+</div>
+<h3>What happens when you press «Scan the network»</h3>
+<ol>
+  <li><b>Broadcast in two passes</b> (about 8 seconds): Dahua devices answer with their serial number,
+      model, firmware and whether they are initialized. Two passes are made because sometimes a device does not answer the first time.</li>
+  <li>If <span class="n">3</span> was ticked, discovery through the web across the whole network.</li>
+  <li>With the model and firmware, the <b>vulnerabilities</b> are looked up in the portable's list.</li>
+  <li>If <span class="n">4</span> was ticked, Dahua's clouds are asked about each serial number (up to 30 seconds).</li>
+  <li>It shows the table with the traffic light and saves the CSV in <code>reportes</code>.</li>
+</ol>
+<p>Only devices with an IP <b>inside the authorized network</b> are checked. If a device with an IP from another
+network answers the broadcast (it may be on the same cable), this is noted in the log and it is not touched.</p>
+</div>
+
+<!-- 8 -->
+<div class="seccion">
+<h2>8. Reading the results: the traffic light</h2>
+<figure style="margin:4pt 0 6pt"><img src="anotadas/resultados.png" alt="Results" style="max-width:70%"></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:22%">Part</th><th>What it shows</th></tr>
+  <tr><td><span class="n">1</span></td><td>Summary</td><td>Total devices and how many of each color. Click a box to see only those devices; click again, all of them.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Search</td><td>Leaves in the table only the devices that contain what you type (serial, IP, model, firmware...). The <b>×</b> clears it.</td></tr>
+  <tr><td><span class="n">3</span></td><td>Export to Excel</td><td>Saves what is shown in the table to an .xlsx (with any search and filter applied).</td></tr>
+  <tr><td><span class="n">4</span></td><td>Table</td><td>IP, serial number, model, firmware, CVE (for example «2 (1 KEV)» = two vulnerabilities, one actively exploited; «?» = the firmware is unknown), P2P and video without password, and Telnet.</td></tr>
+  <tr><td><span class="n">5</span></td><td>Details</td><td>For the selected device: data, findings (serious ones in red) and each CVE with its severity (CVSS), whether it is exploited (CISA KEV) and which version fixes it.</td></tr>
+  <tr><td><span class="n">6</span></td><td>Full audit of this device</td><td>Opens the audit with password already filled in with its IP or serial number. Use <b>Ctrl</b> or <b>Shift + click</b> to pick several.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Copy</td><td>Copies the details to the clipboard, to paste them into an email or report.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Open the CSV</td><td>Opens the CSV of the last check (with Excel).</td></tr>
+</table>
+<h3 style="margin-top:6pt">Traffic-light colors</h3>
+<table>
+  <tr><th style="width:22%">Color</th><th>When</th></tr>
+  <tr><td><span class="sem" style="background:#fde2e1"></span><b>Critical</b></td><td>It opens P2P without a password, gives video without a password, has Telnet open, is <b>uninitialized</b>, has a vulnerability that is <b>actively exploited</b> (CISA KEV) or, by IP, its <b>access (NetSDK or web) is open to the internet</b>. Act as soon as possible.</td></tr>
+  <tr><td><span class="sem" style="background:#fff1d6"></span><b>With alerts</b></td><td>It has other known vulnerabilities, or its firmware could not be determined (for example, a device found only through the web), or by IP the result is not certain (a proxy on the network answers for the device).</td></tr>
+  <tr><td><span class="sem" style="background:#e3f5e6"></span><b>No alerts</b></td><td>Nothing to report from what can be seen without a password. It does not mean the password is good: the full audit tells you that.</td></tr>
+  <tr><td><span class="sem" style="background:#eef0f3"></span><b>No response</b></td><td>By serial number: the device is not online in any cloud, or the tunnel did not answer in time (try again). By IP: no port answered.</td></tr>
+</table>
+</div>
+
+<!-- 9 -->
+<div class="seccion">
+<h2>9. Checking by serial number</h2>
+<p>It works from any network with Internet, without being on the client's network.</p>
+<figure><img src="anotadas/por_serie.png" alt="By serial number"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>What to do</th></tr>
+  <tr><td><span class="n">1</span></td><td>Choose <b>By serial</b>.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Type or paste the serial numbers, one per line or separated by commas (letters and numbers, 8 to 24 characters).</td></tr>
+  <tr><td><span class="n">3</span></td><td>Or <b>Load list</b> from a .txt, .csv or .xlsx (it takes the serial numbers it finds).</td></tr>
+  <tr><td><span class="n">4</span></td><td><b>Technician</b> (required), customer, site and who it is delivered to: the same details in the three modes.</td></tr>
+  <tr><td><span class="n">5</span></td><td><b>AUTHORIZE</b>: checking by serial number opens the P2P tunnel to each device,
+  wherever it is, so the owner's permission is also needed. It is cleared after each check.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>Check</b>: asks the easy4ip and Dolink/DMSS clouds whether the device is online and whether it opens P2P without a password; for those that do, whether they give video without a password and whether they have Telnet.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Results with the traffic light. The CSV is saved in <code>reportes\en_linea_DATE.csv</code>.</td></tr>
+</table>
+<div class="nota">By serial number <b>the firmware is not known</b>, so vulnerabilities (CVEs) do not appear here.
+To see them: check from the local network, or do the full audit with password.</div>
+</div>
+
+<!-- 10 -->
+<div class="seccion">
+<h2>10. Checking by IP or domain</h2>
+<p>For a device whose address you know: a <b>public IP</b> (what anyone sees from the internet),
+an <b>IP on the local network</b> or a <b>domain</b> (DDNS). Without a password.</p>
+<figure><img src="anotadas/por_ip.png" alt="By IP or domain" style="max-width:82%"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>What to do</th></tr>
+  <tr><td><span class="n">1</span></td><td>Choose <b>By IP</b>.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Type the IPs or domains, one per line or separated by commas. If the device does not use the factory ports,
+  add the port: <code>203.0.113.10:5004</code>.</td></tr>
+  <tr><td><span class="n">3</span></td><td><b>P2P without password</b>: if its serial number is found, Dahua's clouds are asked too (needs Internet).</td></tr>
+  <tr><td><span class="n">4</span></td><td><b>Also the ~100 typical ports of the public IP</b>: unticked by default. Behind the client's router
+  there may be other devices (other cameras, the router, a NAS...): tick it only with <b>permission for the whole IP</b>, not just for the recorder.</td></tr>
+  <tr><td><span class="n">5</span></td><td><b>Technician</b> (required), customer, site and who it is delivered to.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>AUTHORIZE</b>: the device owner's permission. It is recorded with the IPs or domains and whether the typical ports were requested.</td></tr>
+  <tr><td><span class="n">7</span></td><td><b>Check the IP</b>: starts.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Results with the traffic light. The CSV is saved in <code>reportes\verificacion_ip_DATE.csv</code>.</td></tr>
+  <tr><td><span class="n">9</span></td><td>Details: which ports answer and who answers on each one, the serial, the findings and, on a public
+  IP, whether the device's own access is open to the internet.</td></tr>
+</table>
+<h3>What it checks</h3>
+<ul>
+  <li><b>The device's ports</b>: Dahua's factory ones (web 80/443/8080, RTSP 554, NetSDK 37777/37778,
+      Telnet 23, SSH 22) and the one you type. The others, only with checkbox <span class="n">4</span>.</li>
+  <li><b>Whether it is a Dahua and its serial number</b>, from its web interface (without logging in) or from the factory HTTPS certificate.</li>
+  <li><b>Video without password</b> (RTSP), <b>Telnet</b> and, with the serial, <b>P2P without password</b>.</li>
+  <li>On a <b>public IP</b>: whether the recorder's NetSDK or web interface answer from the internet (<b>critical</b>: anyone can
+      try to get in by guessing passwords).</li>
+  <li>On a <b>local network IP</b>: also model, firmware and vulnerabilities (CVEs) through the broadcast.</li>
+</ul>
+<div class="nota">If <b>this</b> network has a proxy or corporate filter (for example Zscaler), it may answer on
+ports 80 and 443 of any IP. The program detects it and says so: the result is «not conclusive»
+and it is worth trying again from another connection (for example, a mobile phone hotspot).</div>
+</div>
+
+<!-- 11 -->
+<div class="seccion">
+<h2>11. Full audit with password</h2>
+<p>With the device's user and password you can see everything that cannot be seen from outside: factory users
+that are still active, weak passwords, risky ports and services, firmware and vulnerabilities, etc. It produces the
+Word report and a CSV with everything found, the risk level and the recommendations.</p>
+<figure><img src="anotadas/05_auditoria_completa.png" alt="Full audit" style="max-width:80%"><figcaption>It opens with the button on the left panel or with «Full audit of this device».</figcaption></figure>
+<p>The report's cover page shows the <b>client</b>, the <b>technician</b>, the <b>site</b> and, if something was typed in
+<b>Deliver to</b>, who it is delivered to: each copy is numbered and carries its recipient.</p>
+<ol>
+  <li><b>Serial number or IP[:port]</b>: with a serial number it goes through P2P; with an IP it goes straight to port 37777 (or another one if given, for example <code>192.168.1.108:37778</code>). Several, separated by commas: the same user and password for all of them, one report per device and a consolidated one.</li>
+  <li><b>User</b> (<code>admin</code> by default) and <b>Password</b>.</li>
+  <li><b>Also test the ~100 typical ports of its public IP</b>: ticked by default, because with the password
+      the owner gives permission. Untick it if the permission covers only the recorder: then, on its public IP, only
+      the device's own ports are tested and the report says so.</li>
+  <li><b>OK</b>. It takes from one to several minutes; progress is shown below and in the Log.</li>
+  <li>When it finishes it offers to open the results folder with the report.</li>
+</ol>
+<div class="nota">The audit <b>only looks</b>: it changes nothing on the device.
+If during the audit the program needs something else (for example, permission to check the network from the recorder),
+it asks in a separate box.</div>
+</div>
+
+<!-- 12 and 13 -->
+<div class="seccion">
+<h2>12. While it works: progress and log</h2>
+<figure><img src="anotadas/trabajando.png" alt="Progress and log"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>What it is</th></tr>
+  <tr><td><span class="n">1</span></td><td><b>Progress bar</b>: moves while something is running; empty when idle.</td></tr>
+  <tr><td><span class="n">2</span></td><td><b>What it is doing</b>: the last line of the work; when finished, the result and where it was saved.</td></tr>
+  <tr><td><span class="n">3</span></td><td><b>Log</b>: shows or hides the full detail.</td></tr>
+  <tr><td><span class="n">4</span></td><td>The <b>log</b>: everything the program does, as in the console. Useful if something does not go as expected.</td></tr>
+</table>
+<p>While a check is running, the start buttons are disabled. If you close the window
+in the middle, it asks first.</p>
+
+<h2 style="margin-top:14pt">13. Where the results are saved</h2>
+<table>
+  <tr><th style="width:42%">File (inside the portable)</th><th>Contents</th></tr>
+  <tr><td><code>reportes\verificacion_red_DATE.csv</code></td><td>Network check: one device per row with IP, serial, model, firmware, initialization state, ports, CVEs (all, exploited and possible), P2P, video, Telnet, findings and <b>who authorized, which network and when</b>.</td></tr>
+  <tr><td><code>reportes\en_linea_DATE.csv</code></td><td>Check by serial number, with <b>who authorized and when</b>.</td></tr>
+  <tr><td><code>reportes\verificacion_ip_DATE.csv</code></td><td>Check by IP or domain: IP type, ports, serial, findings and <b>who authorized and when</b>.</td></tr>
+  <tr><td><code>reportes\CLIENT_DEVICE_DATE\</code></td><td>Full audit: one folder per device with the report and its annexes (listed on the next page).</td></tr>
+  <tr><td><code>logs\</code></td><td>Technical log, to look into failures.</td></tr>
+</table>
+<p>«Inside the portable» means: next to the single-file .exe, or inside the portable's folder.
+Nothing is left on the PC where it runs. If it was installed on the PC, in <code>Documents\Verificador Dahua</code>.
+The CSV files open in Excel (semicolon separator); the <b>Export to Excel</b> button also saves the table
+as an .xlsx.</p>
+</div>
+
+<div class="seccion">
+<h3 style="margin-top:0">The full audit files</h3>
+<p>Each audit leaves a folder in <code>reportes</code> named after the client, the device and the date
+(for example <code>SAMPLE_CLIENT_192.168.1.108_37777_20261210_1030</code>). Inside, every file starts with the
+device and the date. With the window in English the annexes get English names:</p>
+<table style="font-size:9pt">
+  <tr><th style="width:34%">File</th><th style="width:14%">When</th><th>What it is</th></tr>
+  <tr><td><code>….docx</code></td><td>Always</td><td>Full <b>technical report</b>: device, users, weak passwords, ports and services, CVEs, findings with their risk and what to do. Its cover page shows the client, the technician, the site and the copy number with its recipient.</td></tr>
+  <tr><td><code>….pdf</code></td><td>With Word</td><td>The same report as a PDF, to hand over without it being editable. It is made with the PC's Microsoft Word; without Word only the .docx is left.</td></tr>
+  <tr><td><code>….csv</code></td><td>Always</td><td>The same data, one row per device, for Excel or another tool.</td></tr>
+  <tr><td><code>…_client_summary.pdf</code></td><td>Always</td><td><b>Short summary for the client</b>, in plain language: risk, main problems and signs of intrusion. As .docx if there is no Word.</td></tr>
+  <tr><td><code>…_action_plan.xlsx</code></td><td>Always</td><td><b>Action plan</b>: one task per finding with priority, deadline and what to do, plus columns to follow up the fix with the client.</td></tr>
+  <tr><td><code>…_compliance.docx</code> and <code>.pdf</code></td><td>Always</td><td><b>Compliance report</b> for the security officer: scope, method and status of each requirement per device (GDPR, ISO 27001, EN 62676...) and what must be checked on site. The PDF, with Word.</td></tr>
+  <tr><td><code>…_breach_draft.docx</code></td><td>If there are signs</td><td>Only if an intruder's accounts are found: <b>draft personal data breach notification</b> (GDPR art. 33), for the data controller to review and submit.</td></tr>
+  <tr><td><code>…_users.txt</code></td><td>If read</td><td>Everything read about each user of the device, to review by hand. <b>Never the passwords</b>: only whether the device hands them over, how many characters they have and in what form.</td></tr>
+  <tr><td><code>…_lateral_movement.txt</code></td><td>If authorized</td><td>«What an attacker would see from the recorder»: the other devices on its network, if permission (AUTHORIZE) was given in the box that asks for it.</td></tr>
+  <tr><td><code>…_evidence.json</code></td><td>Always</td><td>The raw data read from the device (event log, users without passwords, sessions, device time...): the proof of what the report says.</td></tr>
+  <tr><td><code>…_hashes.txt</code></td><td>Always</td><td>The <b>SHA-256 hash</b> of each file in the folder. If someone later changes a file, its hash no longer matches: it shows that the report and the evidence were not touched.</td></tr>
+</table>
+<p>With <b>several devices</b> at once there is one folder per device plus a <b>consolidated report</b>
+(Word, PDF and CSV) with all of them, including the ones that did not connect and why.</p>
+<p>Each delivered report is also recorded in <code>registro_entregas.csv</code> (date, copy number, client,
+recipient, technician and the hash of each file), chained so that a row cannot be changed unnoticed.
+In the portable it is in <code>datos_pc\DahuaAuditor</code>, inside the portable itself; when installed, in
+<code>%LOCALAPPDATA%\DahuaAuditor</code>.</p>
+<div class="aviso">The reports describe the client's security flaws and its users: do not send them through
+open channels or leave them on other people's PCs.</div>
+</div>
+
+<!-- 14 -->
+<div class="seccion">
+<h2>14. Common problems</h2>
+<table>
+  <tr><th style="width:34%">What happens</th><th>What to do</th></tr>
+  <tr><td>A device that is on the network does not appear</td><td>Repeat «Scan the network» (sometimes a device does not answer the broadcast). If it is on another subnet, tick «Also through the web» or change the network to review. Check that the Windows firewall allows the program.</td></tr>
+  <tr><td>«no NetSDK» on the top bar</td><td>The NetSDK was not downloaded (it was not accepted, or there was no Internet) or the antivirus blocked a DLL in the <code>dll</code> folder. Open the program again with Internet and accept the download, or run <code>VerificadorDahua.exe --instalar-sdk</code>.</td></tr>
+  <tr><td>The NetSDK could not be downloaded</td><td>Internet access to Dahua's website is needed. If the network blocks it, download it on another PC and copy its <code>dll</code> folder next to the program.</td></tr>
+  <tr><td>«Could not talk to Dahua's clouds»</td><td>Check that there is Internet and that the network allows outgoing UDP to port 8800 (corporate networks with a proxy or filtering often block it). Also check that the PC's <b>date and time</b> are correct.</td></tr>
+  <tr><td>P2P «no verdict» or a grey device</td><td>The tunnel did not answer in time: try again. If <b>SmartPSS</b> (or another program that uses Dahua's P2P) is open on that PC, close it and wait about 3-5 minutes before trying again.</td></tr>
+  <tr><td>Windows or the antivirus blocks it when opening</td><td>The program is not signed: allow it in the antivirus or use «More info &rarr; Run anyway».</td></tr>
+  <tr><td>By IP says «not conclusive» or «proxy»</td><td>A proxy or filter on the network you are checking from answers instead of the device. Try again from another connection (for example, sharing a mobile phone's Internet).</td></tr>
+  <tr><td>The full audit does not connect</td><td>Check the user and password, and the IP or port. The exact reason is in the Log.</td></tr>
+  <tr><td>The CVE list is old</td><td><b>Update CVE</b> button (with Internet), or ask for a newer version of the verifier.</td></tr>
+  <tr><td>The .exe is slow to open</td><td>That is normal: each time it unpacks the program (a few seconds, more on a slow USB stick). To make it open instantly, use «Install on this PC» or the folder version.</td></tr>
+  <tr><td>«Could not prepare the Dahua Verifier»</td><td>Not enough disk space (it needs about 100 MB free in the temporary folder) or the antivirus blocked it. It may also be an incomplete copy of the .exe: copy it again.</td></tr>
+  <tr><td>«About» says the hash does <b>NOT match</b></td><td>The program is not the one that was generated (someone changed it or the copy is damaged). Do not use it: ask for a new copy and check its hash.</td></tr>
+  <tr><td>I want to use it without a window</td><td><code>VerificadorDahua.exe --consola</code> opens the same verifier in text mode.</td></tr>
+</table>
+</div>
+
+<div class="seccion">
+<h2>15. Responsible use</h2>
+<ul>
+  <li>Check only devices and networks with <b>the owner's permission</b>. AUTHORIZE is recorded with the technician, the client, the network (or the serial numbers, or the IPs) and the time.</li>
+  <li>On a public IP the recorder's permission <b>does not cover</b> the client's other devices: the ~100 typical ports of that IP only with permission for the whole IP.</li>
+  <li>The CSV files are safe to open in Excel: if a device answers with text that Excel would take as a formula
+      (starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>), it is saved as text.</li>
+  <li>The verifier <b>only looks</b>: without a password it does not try passwords or enter the devices, and with a password it does not change the configuration.</li>
+  <li>The results describe a client's security flaws: store and send the USB stick, the .zip and the reports with care.</li>
+</ul>
+</div>
+
+</body>
+</html>

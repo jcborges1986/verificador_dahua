@@ -71,6 +71,9 @@ class Textos(unittest.TestCase):
         self.assertEqual(len(v), len(vp.COLUMNAS))
         self.assertEqual(v[1:3], ("192.168.1.20", "AB12CD34EF56"))
         self.assertEqual(v[6:], ("SÍ", "no", "—"))
+        import idioma
+        with mock.patch.object(idioma, "es_ingles", return_value=True):
+            self.assertEqual(vp.valores_fila(red(p2pwn="VULNERABLE"))[6], "YES")
 
     def test_detalle(self):
         lineas = vp.texto_detalle(red(p2pwn="VULNERABLE", cve_afectado=[KEV]))
@@ -376,6 +379,26 @@ class Ventana(unittest.TestCase):
                 abrir.reset_mock()
                 self.v.ayuda()   # sin el PDF: el LEEME
                 abrir.assert_called_once_with(os.path.join(carpeta, "LEEME.txt"))
+
+    def test_ayuda_abre_el_manual_del_idioma(self):
+        import idioma
+        import tempfile
+        with tempfile.TemporaryDirectory() as carpeta:
+            for nombre in portable.MANUALES:
+                open(os.path.join(carpeta, nombre), "w").close()
+            with mock.patch.object(netsd, "_carpeta_programa", return_value=carpeta), \
+                    mock.patch.object(vp.VentanaPortable, "_abrir") as abrir:
+                for ingles, esperado in ((True, portable.MANUAL_EN), (False, portable.MANUAL)):
+                    with mock.patch.object(idioma, "es_ingles", return_value=ingles):
+                        abrir.reset_mock()
+                        self.v.ayuda()
+                        abrir.assert_called_once_with(os.path.join(carpeta, esperado))
+                # En inglés sin el manual en inglés: el de español
+                os.remove(os.path.join(carpeta, portable.MANUAL_EN))
+                with mock.patch.object(idioma, "es_ingles", return_value=True):
+                    abrir.reset_mock()
+                    self.v.ayuda()
+                    abrir.assert_called_once_with(os.path.join(carpeta, portable.MANUAL))
 
     def test_acerca_de(self):
         v = self.v.acerca_de()

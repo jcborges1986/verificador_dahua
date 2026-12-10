@@ -32,6 +32,11 @@ gives video without a password.
 
 ![Check by serial number](docs/img/por_numero_de_serie.png)
 
+**By IP or domain** (public, local network or DDNS): which of the device's ports answer,
+whether it is a Dahua and its serial, and whether its access is open to the internet.
+
+![Check by IP](docs/img/por_ip.png)
+
 **While it checks**, the log shows every step:
 
 ![Live log of the check](docs/img/registro_en_vivo.png)
@@ -64,13 +69,15 @@ audit.
    model, firmware and CVEs through the broadcast. By default it only tests the device's
    ports (Dahua's factory ones and the one you type); the ~100 typical ports of a public IP
    only if you tick it, since there may be other client devices behind the router and the
-   permission must cover the whole IP. The full audit follows the same rule.
+   permission must cover the whole IP.
 3. **Devices on this local network** (broadcast discovery and, optionally, through the web
    interface of the whole segment): model, firmware, vulnerabilities (CVEs) that affect it
    by model and version, whether it is uninitialized and, by its serial, whether it has P2P
    without a password.
 4. **Full audit with user and password** (by serial, IP or a list in Excel): the same as
-   the Dahua Auditor report, but without offering fixes.
+   the Dahua Auditor report, but without offering fixes. Here the ~100 typical ports of its
+   public IP are tested by default (with the password the owner gives permission); you can
+   untick them, and then only the device's own ports are tested.
 5. **Update the vulnerability list** (`cve_dahua.json`) from NVD (NIST) and CISA's KEV
    catalog.
 
@@ -238,6 +245,19 @@ python tools\generar_portable.py
 in `FIRMA_CERT` before building (`set FIRMA_CERT=0123...`). It needs `signtool.exe`
 (Windows SDK).
 
+**PDF manual**, in English (`docs\Manual_Verificador_Portable_en.pdf`) and Spanish
+(`docs\Manual_Verificador_Portable.pdf`): «Help» opens the one in the window's language and
+`build.bat` copies both next to the program. They are built from `docs\manual\manual_en.html`
+and `docs\manual\manual.html` with
+
+```bat
+powershell -ExecutionPolicy Bypass -File docs\manual\generar.ps1
+```
+
+For each language it opens the window with made-up sample data (it connects to nothing),
+takes the screenshots, marks them, prints the PDF with Edge and also refreshes this README's
+screenshots (`docs\img`). Build it before `build.bat` so the portable carries the new one.
+
 ## Tests
 
 ```bat
@@ -260,6 +280,7 @@ cifrado_informes.py       encrypted reports (.dhcif)
 idioma.py, textos_en.json Spanish / English
 cve_dahua.json            known vulnerabilities (NVD and CISA KEV)
 tools\                    build, portable launcher, licenses
+docs\manual\              the manual: text (manual.html), screenshots and PDF (generar.ps1)
 terceros\dh_p2p\          Dahua P2P protocol (dh-p2p, MIT)
 terceros\dh-fwd\          how to build dh-fwd.exe (not included)
 tests\                    tests

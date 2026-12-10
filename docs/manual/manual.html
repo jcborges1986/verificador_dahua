@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Verificador Dahua portable - Manual de uso</title>
+<!-- Fuente del manual: generar.ps1 hace las capturas (capturas.py, anotar.py) y el PDF
+     (docs\Manual_Verificador_Portable.pdf). Las imágenes no van al repositorio. -->
+<style>
+@page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1f2937; line-height: 1.45; margin: 0; }
+h1 { font-size: 20pt; color: #1f3a5f; margin: 0 0 6pt; }
+h2 { font-size: 15pt; color: #1f3a5f; border-bottom: 2px solid #1f6feb; padding-bottom: 3pt; margin: 0 0 9pt; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #1f3a5f; margin: 12pt 0 4pt; page-break-after: avoid; }
+p { margin: 0 0 6pt; }
+.seccion { page-break-before: always; }
+figure { margin: 8pt 0 10pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; border: 1px solid #c9d1db; }
+figcaption { font-size: 9pt; color: #555; margin-top: 3pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.8pt; page-break-inside: avoid; }
+th { background: #1f3a5f; color: white; text-align: left; padding: 4pt 6pt; font-weight: 600; }
+td { border-bottom: 1px solid #dde2e8; padding: 4pt 6pt; vertical-align: top; }
+.n { display: inline-block; min-width: 17pt; height: 17pt; line-height: 17pt; border-radius: 9pt; background: #d93025; color: white; text-align: center; font-weight: 700; font-size: 9pt; }
+.aviso { background: #fff1d6; border: 1px solid #f2c94c; color: #5c3b00; padding: 7pt 9pt; margin: 8pt 0; page-break-inside: avoid; }
+.nota { background: #eef4ff; border: 1px solid #bcd3f7; color: #0b1f3a; padding: 7pt 9pt; margin: 8pt 0; page-break-inside: avoid; }
+.sem { display: inline-block; width: 11pt; height: 11pt; border-radius: 6pt; vertical-align: -1pt; margin-right: 4pt; border: 1px solid rgba(0,0,0,.15); }
+code, .tecla { font-family: Consolas, monospace; font-size: 9.5pt; background: #eef0f3; padding: 0 3pt; }
+ol, ul { margin: 0 0 8pt 16pt; padding: 0; }
+li { margin-bottom: 3pt; }
+.portada { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+.banda { background: #1f3a5f; color: white; padding: 22pt 22pt 18pt; }
+.banda h1 { color: white; font-size: 28pt; margin: 0; }
+.banda .sub { font-size: 14pt; color: #c9d6e6; margin-top: 4pt; }
+.pie-portada { font-size: 10pt; color: #555; border-top: 1px solid #c9d1db; padding-top: 8pt; }
+.indice li { margin-bottom: 4pt; }
+.dos { display: flex; gap: 14pt; align-items: flex-start; }
+.dos > div { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<div class="portada">
+  <div>
+    <div class="banda">
+      <h1>Verificador Dahua</h1>
+      <div class="sub">Portable de verificación de vulnerabilidades &middot; Manual de uso</div>
+    </div>
+    <figure style="margin-top:18pt"><img src="anotadas/02_resultados_red.png" alt="Ventana del verificador con resultados"></figure>
+    <p style="font-size:11.5pt">Una carpeta que se lleva en un USB a cualquier PC con Windows y que, sin instalar nada,
+    comprueba si los grabadores y cámaras Dahua de un cliente tienen fallos de seguridad conocidos:
+    por su número de serie (a través de la nube P2P de Dahua), por su IP o dominio (lo que se ve desde
+    internet o desde la red) o buscando los equipos de la red local donde se conecta el PC.</p>
+  </div>
+  <div class="pie-portada">
+    Verificador Dahua &middot; Juan Borges &middot; versión del manual: 10/12/2026<br>
+    Las capturas usan datos de ejemplo inventados (números de serie, IP y clientes).
+  </div>
+</div>
+
+<!-- ÍNDICE -->
+<div class="seccion">
+<h2>Contenido</h2>
+<ol class="indice">
+  <li>Qué es y qué comprueba</li>
+  <li>Antes de empezar</li>
+  <li>Formatos: un solo .exe o una carpeta</li>
+  <li>Abrir el portable en otro PC</li>
+  <li>Las partes de la ventana</li>
+  <li>Los botones de la barra superior</li>
+  <li>Revisar los equipos de la red local</li>
+  <li>Leer los resultados: el semáforo</li>
+  <li>Comprobar por número de serie</li>
+  <li>Comprobar por IP o dominio</li>
+  <li>Auditoría completa con contraseña</li>
+  <li>Mientras trabaja: avance y registro</li>
+  <li>Dónde quedan los resultados</li>
+  <li>Problemas frecuentes</li>
+  <li>Uso responsable</li>
+</ol>
+
+</div>
+<div class="seccion">
+<h2>1. Qué es y qué comprueba</h2>
+<p>El Verificador Dahua es un programa portátil para comprobar la seguridad de grabadores y cámaras Dahua.
+Se lleva en un USB (o se envía por correo o enlace) y funciona en cualquier PC con Windows <b>sin instalar nada</b>:
+se abre, se verifica y, al cerrarlo, no deja rastro en el PC. Si se prefiere, también se puede instalar en el PC
+(apartado 4). La ventana está en <b>español e inglés</b>.</p>
+<table>
+  <tr><th style="width:34%">Comprobación</th><th style="width:22%">Necesita</th><th>Qué significa</th></tr>
+  <tr><td>Vulnerabilidades conocidas (CVE)</td><td>Red local</td><td>Con el modelo y el firmware que el equipo anuncia en la red, se buscan en la lista de CVE (NVD y CISA KEV) las que le afectan y qué versión las corrige.</td></tr>
+  <tr><td>Equipo sin inicializar</td><td>Red local</td><td>El equipo sigue de fábrica: cualquiera en la red puede ponerle la contraseña y quedárselo.</td></tr>
+  <tr><td>P2P sin contraseña (p2pwn)</td><td>Internet (UDP 8800)</td><td>Si la nube de Dahua abre un túnel hasta el equipo sin pedir contraseña, con solo el número de serie se llega a él desde Internet.</td></tr>
+  <tr><td>Video sin contraseña (RTSP)</td><td>Internet</td><td>Solo en los que abren el P2P sin contraseña: si además entregan el video sin pedirla.</td></tr>
+  <tr><td>Telnet abierto</td><td>Internet</td><td>Servicio de mantenimiento de fábrica abierto; se cierra actualizando el firmware.</td></tr>
+  <tr><td>Acceso del equipo abierto en internet</td><td>Su IP pública o dominio</td><td>Con «Por IP» (apartado 10): si el NetSDK (37777) o la web del grabador responden desde internet, cualquiera puede intentar entrar probando contraseñas.</td></tr>
+  <tr><td>Usuarios de fábrica, contraseñas débiles, puertos...</td><td>Usuario y contraseña</td><td>Con la «Auditoría completa» (apartado 11): lee la configuración y genera el informe Word.</td></tr>
+</table>
+<div class="nota"><b>Solo mira.</b> Sin contraseña no se prueba ninguna contraseña ni se entra en los equipos.
+Con contraseña, la auditoría completa lee la configuración pero no cambia nada.</div>
+</div>
+
+<!-- 2 -->
+<div class="seccion">
+<h2>2. Antes de empezar</h2>
+<ul>
+  <li><b>Windows 10 u 11 de 64 bits.</b> No hace falta instalar Python ni ningún otro programa.</li>
+  <li><b>Un solo .exe:</b> basta con copiar ese archivo. <b>En carpeta:</b> copiar la carpeta entera
+      (<code>VerificadorDahua.exe</code> necesita a su lado <code>_internal</code> y <code>bin</code>);
+      si se envió como .zip, descomprimirlo antes de abrirlo.</li>
+  <li><b>Que el USB o la carpeta permitan escribir:</b> los resultados se guardan junto al portable.</li>
+  <li><b>Para la red local:</b> el PC tiene que estar conectado a la misma red que los grabadores.</li>
+  <li><b>Para el número de serie:</b> Internet con salida UDP al puerto 8800 (las nubes de Dahua). Las redes
+      con proxy o filtrado corporativo pueden no dejarlo salir.</li>
+  <li><b>Para «Por IP»:</b> que el PC llegue a esa IP: por Internet si es una IP pública o un dominio, o desde
+      la misma red si es una IP local.</li>
+  <li><b>La primera vez, Internet para el NetSDK de Dahua</b> (unos 31 MB): el programa no lo trae y lo
+      descarga de la web de Dahua al abrirse (apartado 4).</li>
+  <li><b>Permiso del dueño de los equipos</b>, tanto para revisar su red como para comprobarlos por número
+      de serie o por IP: la ventana lo pide escribiendo AUTORIZO junto con el nombre del técnico.</li>
+</ul>
+<div class="aviso"><b>Antivirus y cortafuegos.</b> El programa no está firmado y <code>bin\dh-fwd.exe</code> abre
+túneles P2P, por eso Windows Defender u otro antivirus pueden avisar o bloquearlo; puede hacer falta permitirlo.
+La primera vez el cortafuegos de Windows puede preguntar si permite el acceso a la red: hay que aceptarlo,
+o no se verán los equipos de la red local.</div>
+
+</div>
+
+<div class="seccion">
+<h2>3. Formatos: un solo .exe o una carpeta</h2>
+<p>El verificador se entrega de una de estas formas; las dos hacen lo mismo:</p>
+<table>
+  <tr><th style="width:30%">Formato</th><th>Cómo es</th></tr>
+  <tr><td><b>Un solo archivo .exe</b><br>(unos 45 MB)</td><td><code>VerificadorDahua_AAAAMMDD.exe</code>. Lo más cómodo para llevar o enviar:
+  se copia ese archivo y se abre con doble clic. Cada vez que se abre se prepara solo en unos segundos.</td></tr>
+  <tr><td><b>Una carpeta</b><br>(unos 90 MB, o un .zip de unos 45 MB)</td><td>Se copia la carpeta entera y se abre
+  <code>VerificadorDahua.exe</code>. Abre algo más rápido. Si llega en .zip, descomprimirlo antes.</td></tr>
+</table>
+<table>
+  <tr><th style="width:50%">Lleva dentro</th><th>No lleva</th></tr>
+  <tr><td>El programa y su ventana, el túnel P2P (<code>bin\dh-fwd.exe</code>), la lista de
+  vulnerabilidades (<code>cve_dahua.json</code>), este manual, <code>LEEME.txt</code> y los créditos y
+  licencias de terceros (<code>licencias\TERCEROS.txt</code>).</td>
+  <td>Nada de Dahua: el <b>NetSDK</b> (sus DLL y su módulo de Python) es software de Dahua con su propia
+  licencia y se descarga la primera vez (apartado 4). Tampoco datos de clientes, informes de otras
+  verificaciones, contraseñas ni configuración de nadie.</td></tr>
+</table>
+<h3>Comprobar que es el original</h3>
+<p>Cada verificador sale con su <b>huella SHA-256</b>: un código de 64 letras y números que cambia si se
+modifica un solo byte del programa. Va en <code>VerificadorDahua_AAAAMMDD.exe.sha256</code> junto al .exe, o en
+<code>HUELLAS.sha256</code> dentro de la carpeta. <b>Acerca de</b> la calcula al abrirse y dice si
+coincide. Si dice <b>«NO coincide»</b>, alguien cambió el programa: no usarlo y pedir una copia nueva.
+A mano, en PowerShell: <code>Get-FileHash VerificadorDahua_AAAAMMDD.exe</code>.</p>
+</div>
+
+<!-- 4 y 5 -->
+<div class="seccion">
+<h2>4. Abrir el portable en otro PC</h2>
+<p><b>Un solo .exe:</b> doble clic en <code>VerificadorDahua_AAAAMMDD.exe</code>. Sale el aviso
+«Preparando el Verificador Dahua...» unos segundos (lo descomprime en una carpeta temporal) y se abre la ventana.
+Al cerrar la ventana, esa carpeta temporal se borra: <b>no queda nada en el PC</b>. Los resultados se guardan
+junto al .exe, en <code>reportes</code> y <code>logs</code>.</p>
+<figure><img src="anotadas/preparando.png" alt="Preparando" style="max-width:55%"><figcaption>El aviso mientras se prepara (con el .exe de un solo archivo).</figcaption></figure>
+<p><b>En carpeta:</b> doble clic en <code>VerificadorDahua.exe</code> de la carpeta del portable.</p>
+<h3>La primera vez: el NetSDK de Dahua</h3>
+<p>Si junto al programa no está la carpeta <code>dll</code> con el NetSDK, sale un aviso que explica que es
+software de Dahua con su propia licencia y pregunta si se descarga. Al aceptar (se aceptan también las
+condiciones de Dahua) lo baja de la web oficial de Dahua (unos 31 MB), comprueba su huella SHA-256 y lo
+guarda en la carpeta <code>dll</code>, junto al programa. Desde entonces funciona sin Internet. Si no se
+acepta, se puede hacer luego a mano: <code>VerificadorDahua.exe --instalar-sdk</code>.</p>
+<p>La ventana se abre <b>maximizada y delante</b> de los demás programas. Durante unos segundos la barra superior
+dice «cargando el NetSDK…»; cuando pone <b>NetSDK listo</b> ya se puede trabajar.</p>
+<p>Para usarlo sin ventana, en modo texto: <code>VerificadorDahua.exe --consola</code> en la versión en carpeta (mismo contenido en un menú numerado).</p>
+<h3>Instalarlo en el PC (opcional)</h3>
+<p>Si el cliente lo va a usar a menudo, el botón verde <b>Instalar en este PC</b> de la barra superior lo
+instala para ese usuario, <b>sin pedir permisos de administrador</b>:</p>
+<ul>
+  <li>Se copia a <code>%LOCALAPPDATA%\Programs\Verificador Dahua</code> y queda en el menú Inicio como
+      «Verificador Dahua» (y en el Escritorio, si se elige).</li>
+  <li>Sus resultados se guardan en <code>Documentos\Verificador Dahua</code>.</li>
+  <li>Se desinstala desde <b>Configuración &rarr; Aplicaciones</b> («Verificador Dahua»); los resultados se conservan.</li>
+  <li>En el programa instalado el botón ya no aparece.</li>
+</ul>
+
+<h2 style="margin-top:14pt">5. Las partes de la ventana</h2>
+<figure><img src="anotadas/partes.png" alt="Partes de la ventana"><figcaption>Las seis zonas de la ventana (ejemplo tras revisar una red).</figcaption></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:24%">Zona</th><th>Para qué sirve</th></tr>
+  <tr><td><span class="n">A</span></td><td>Barra superior</td><td>Estado del programa y los botones Instalar en este PC, Actualizar CVE, Resultados, Ayuda, Acerca de e Idioma (apartado 6).</td></tr>
+  <tr><td><span class="n">B</span></td><td>Panel izquierdo</td><td>Qué verificar: <b>Por serie</b>, <b>Por IP</b> o <b>Red local</b>; abajo, los datos del técnico y del cliente, el AUTORIZO y la auditoría completa con contraseña.</td></tr>
+  <tr><td><span class="n">C</span></td><td>Resumen</td><td>Cuántos equipos salieron y cuántos de cada color del semáforo.</td></tr>
+  <tr><td><span class="n">D</span></td><td>Tabla de equipos</td><td>Un equipo por fila, con su color. Los críticos van arriba. Clic en una fila para ver su detalle. Encima, <b>Buscar</b> y <b>Exportar a Excel</b>.</td></tr>
+  <tr><td><span class="n">E</span></td><td>Detalle</td><td>Lo encontrado en el equipo elegido y las vulnerabilidades una por una.</td></tr>
+  <tr><td><span class="n">F</span></td><td>Barra inferior</td><td>Avance, qué está haciendo en cada momento y el botón Registro.</td></tr>
+</table>
+</div>
+
+<!-- 6 -->
+<div class="seccion">
+<h2>6. Los botones de la barra superior</h2>
+<figure><img src="anotadas/cabecera.png" alt="Barra superior"></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:24%">Botón</th><th>Qué hace</th></tr>
+  <tr><td><span class="n">1</span></td><td>Estado</td><td>Si el NetSDK cargó («NetSDK listo») y la fecha de la lista de vulnerabilidades. Sin NetSDK no hay
+    búsqueda por broadcast ni auditoría completa (falta o está bloqueada la carpeta <code>dll</code>).</td></tr>
+  <tr><td><span class="n">2</span></td><td>Instalar en este PC</td><td>Solo en el portable sin instalar: lo instala en el PC para este usuario (apartado 4).</td></tr>
+  <tr><td><span class="n">3</span></td><td>Actualizar CVE</td><td>Descarga la lista de vulnerabilidades al día de NVD (NIST) y CISA KEV y la guarda en el portable. Necesita Internet; tarda unos segundos.</td></tr>
+  <tr><td><span class="n">4</span></td><td>Resultados</td><td>Abre la carpeta <code>reportes</code> del portable, donde quedan los CSV y los informes.</td></tr>
+  <tr><td><span class="n">5</span></td><td>Ayuda</td><td>Abre este manual (o <code>LEEME.txt</code>, el resumen de uso, si falta el manual).</td></tr>
+  <tr><td><span class="n">6</span></td><td>Acerca de</td><td>Versión del programa, fecha de la lista de CVE, autor, contacto, la <b>huella SHA-256</b> del programa (apartado 3) y los créditos y licencias de terceros.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>Idioma de la ventana (español o inglés) y país (en los informes, España o genérico).</td></tr>
+</table>
+<div class="dos">
+  <div><figure><img src="anotadas/06_acerca_de.png" alt="Acerca de"><figcaption>Ventana «Acerca de».</figcaption></figure></div>
+  <div><p style="margin-top:10pt">En <b>Acerca de</b> conviene mirar la <b>versión</b> cuando se informa de un problema, y la fecha de la
+  <b>lista de vulnerabilidades</b>: si es antigua, pulsar <b>Actualizar CVE</b> antes de revisar.</p>
+  <p>Abajo sale la <b>huella SHA-256</b> del programa, con el botón <b>Copiar</b>, y si coincide con la que se dio
+  al generarlo (en verde) o no (en rojo: el programa fue cambiado, no usarlo).</p>
+  <p>Debajo del nombre del autor: <i>Desarrollado por Juan Borges con la ayuda de Claude (Anthropic).</i></p>
+  <p>El enlace <b>Créditos y licencias de terceros</b> abre <code>licencias\TERCEROS.txt</code>: la lista de
+  todo lo que lleva dentro (Python, el NetSDK de Dahua, dh-p2p, dh-fwd y las librerías libres), para qué sirve
+  cada cosa y su licencia. El texto completo de cada licencia está en la misma carpeta.</p></div>
+</div>
+</div>
+
+<!-- 7 -->
+<div class="seccion">
+<h2>7. Revisar los equipos de la red local</h2>
+<div class="dos">
+  <div style="flex:0 0 46%"><figure style="margin-top:0"><img src="anotadas/red_local.png" alt="Panel Red local"></figure></div>
+  <div>
+    <table>
+      <tr><th style="width:12%"></th><th>Campo o botón</th></tr>
+      <tr><td><span class="n">1</span></td><td><b>Red local</b>: elige este modo.</td></tr>
+      <tr><td><span class="n">2</span></td><td><b>Red a revisar</b>: sale sola con la red del PC (por ejemplo <code>192.168.1.0/24</code>). Se puede cambiar.</td></tr>
+      <tr><td><span class="n">3</span></td><td><b>También por la web, IP por IP</b>: desmarcado por defecto. Prueba las 254 direcciones una a una (1-2 minutos). Solo hace falta para equipos que no contestan al broadcast, por ejemplo si el broadcast está filtrado.</td></tr>
+      <tr><td><span class="n">4</span></td><td><b>P2P sin contraseña</b>: con Internet, pregunta a la nube de Dahua si cada equipo encontrado abre el P2P sin contraseña.</td></tr>
+      <tr><td><span class="n">5</span></td><td><b>Técnico</b> (obligatorio), <b>Cliente</b>, <b>Sitio</b> (dónde está el equipo) y <b>Entregar a</b> (a quién se entrega el informe de la auditoría completa). Son los mismos en los tres modos; el técnico y el cliente quedan en el registro de la autorización y en el CSV.</td></tr>
+      <tr><td><span class="n">6</span></td><td><b>AUTORIZO</b>: escribirlo en mayúsculas confirma que el cliente dio permiso. Sin eso no se revisa nada. Se borra después de cada revisión.</td></tr>
+      <tr><td><span class="n">7</span></td><td><b>Revisar la red</b>: empieza.</td></tr>
+      <tr><td><span class="n">8</span></td><td><b>Auditoría completa con contraseña</b>: ver apartado 11.</td></tr>
+    </table>
+  </div>
+</div>
+<h3>Qué pasa al pulsar «Revisar la red»</h3>
+<ol>
+  <li><b>Broadcast en dos pasadas</b> (unos 8 segundos): los equipos Dahua contestan con su número de serie,
+      modelo, firmware y si están inicializados. Se hacen dos pasadas porque a veces un equipo no contesta a la primera.</li>
+  <li>Si se marcó <span class="n">3</span>, búsqueda por la web en toda la red.</li>
+  <li>Con el modelo y el firmware se buscan las <b>vulnerabilidades</b> en la lista del portable.</li>
+  <li>Si se marcó <span class="n">4</span>, consulta a las nubes de Dahua por cada número de serie (hasta 30 segundos).</li>
+  <li>Muestra la tabla con el semáforo y guarda el CSV en <code>reportes</code>.</li>
+</ol>
+<p>Solo se revisan los equipos con una IP <b>dentro de la red autorizada</b>. Si al broadcast contesta un equipo
+con una IP de otra red (puede estar en el mismo cable), se avisa en el registro y no se toca.</p>
+</div>
+
+<!-- 8 -->
+<div class="seccion">
+<h2>8. Leer los resultados: el semáforo</h2>
+<figure style="margin:4pt 0 6pt"><img src="anotadas/resultados.png" alt="Resultados" style="max-width:70%"></figure>
+<table>
+  <tr><th style="width:8%"></th><th style="width:22%">Parte</th><th>Qué muestra</th></tr>
+  <tr><td><span class="n">1</span></td><td>Resumen</td><td>Total de equipos y cuántos hay de cada color. Clic en un recuadro para ver solo esos equipos; otro clic, todos.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Buscar</td><td>Deja en la tabla solo los equipos que contienen lo escrito (serie, IP, modelo, firmware...). La <b>×</b> lo borra.</td></tr>
+  <tr><td><span class="n">3</span></td><td>Exportar a Excel</td><td>Guarda en un .xlsx lo que se ve en la tabla (con la búsqueda y el filtro que haya).</td></tr>
+  <tr><td><span class="n">4</span></td><td>Tabla</td><td>IP, número de serie, modelo, firmware, CVE (por ejemplo «2 (1 KEV)» = dos vulnerabilidades, una explotada activamente; «?» = no se sabe el firmware), P2P sin clave, video sin clave y Telnet.</td></tr>
+  <tr><td><span class="n">5</span></td><td>Detalle</td><td>Del equipo elegido: datos, hallazgos (en rojo los graves) y cada CVE con su gravedad (CVSS), si está explotada (CISA KEV) y qué versión la corrige.</td></tr>
+  <tr><td><span class="n">6</span></td><td>Auditoría completa de este equipo</td><td>Abre la auditoría con contraseña ya rellenada con su IP o su número de serie. Con <b>Ctrl</b> o <b>Mayús + clic</b> se eligen varios.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Copiar</td><td>Copia el detalle al portapapeles, para pegarlo en un correo o informe.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Abrir el CSV</td><td>Abre el CSV de la última comprobación (con Excel).</td></tr>
+</table>
+<h3 style="margin-top:6pt">Colores del semáforo</h3>
+<table>
+  <tr><th style="width:22%">Color</th><th>Cuándo</th></tr>
+  <tr><td><span class="sem" style="background:#fde2e1"></span><b>Crítico</b></td><td>Abre el P2P sin contraseña, da el video sin contraseña, tiene Telnet abierto, está <b>sin inicializar</b>, tiene alguna vulnerabilidad <b>explotada activamente</b> (CISA KEV) o, por IP, su <b>acceso (NetSDK o web) está abierto en internet</b>. Actuar cuanto antes.</td></tr>
+  <tr><td><span class="sem" style="background:#fff1d6"></span><b>Con avisos</b></td><td>Tiene otras vulnerabilidades conocidas, o no se pudo saber su firmware (por ejemplo, un equipo encontrado solo por la web), o por IP el resultado no es seguro (un proxy de la red contesta por el equipo).</td></tr>
+  <tr><td><span class="sem" style="background:#e3f5e6"></span><b>Sin avisos</b></td><td>Nada que avisar con lo que se ve sin contraseña. No quiere decir que la contraseña sea buena: eso lo dice la auditoría completa.</td></tr>
+  <tr><td><span class="sem" style="background:#eef0f3"></span><b>Sin respuesta</b></td><td>Por número de serie: el equipo no está en línea en ninguna nube, o el túnel no respondió a tiempo (repetir). Por IP: no contestó ningún puerto.</td></tr>
+</table>
+</div>
+
+<!-- 9 -->
+<div class="seccion">
+<h2>9. Comprobar por número de serie</h2>
+<p>Sirve desde cualquier red con Internet, sin estar en la red del cliente.</p>
+<figure><img src="anotadas/por_serie.png" alt="Por número de serie"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>Qué hacer</th></tr>
+  <tr><td><span class="n">1</span></td><td>Elegir <b>Por serie</b>.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Escribir o pegar los números de serie, uno por línea o separados por comas (letras y números, de 8 a 24 caracteres).</td></tr>
+  <tr><td><span class="n">3</span></td><td>O <b>Cargar lista</b> desde un .txt, .csv o .xlsx (toma los números de serie que encuentre).</td></tr>
+  <tr><td><span class="n">4</span></td><td><b>Técnico</b> (obligatorio), cliente, sitio y a quién se entrega: los mismos datos de los tres modos.</td></tr>
+  <tr><td><span class="n">5</span></td><td><b>AUTORIZO</b>: comprobar por número de serie abre el túnel P2P hacia cada equipo,
+  esté donde esté, así que también hace falta el permiso de su dueño. Se borra después de cada comprobación.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>Comprobar</b>: pregunta a las nubes easy4ip y Dolink/DMSS si el equipo está en línea y si abre el P2P sin contraseña; a los que lo abren, si dan el video sin contraseña y si tienen Telnet.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Resultados con el semáforo. El CSV queda en <code>reportes\en_linea_FECHA.csv</code>.</td></tr>
+</table>
+<div class="nota">Por número de serie <b>no se conoce el firmware</b>, así que aquí no salen las vulnerabilidades (CVE).
+Para verlas: revisar desde la red local, o hacer la auditoría completa con contraseña.</div>
+</div>
+
+<!-- 10 -->
+<div class="seccion">
+<h2>10. Comprobar por IP o dominio</h2>
+<p>Para un equipo del que se conoce la dirección: una <b>IP pública</b> (lo que ve cualquiera desde internet),
+una <b>IP de la red local</b> o un <b>dominio</b> (DDNS). Sin contraseña.</p>
+<figure><img src="anotadas/por_ip.png" alt="Por IP o dominio" style="max-width:82%"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>Qué hacer</th></tr>
+  <tr><td><span class="n">1</span></td><td>Elegir <b>Por IP</b>.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Escribir las IP o dominios, uno por línea o separados por comas. Si el equipo no usa los puertos de fábrica,
+  añadir el puerto: <code>203.0.113.10:5004</code>.</td></tr>
+  <tr><td><span class="n">3</span></td><td><b>P2P sin contraseña</b>: si se averigua su número de serie, pregunta también a las nubes de Dahua (necesita Internet).</td></tr>
+  <tr><td><span class="n">4</span></td><td><b>También los ~100 puertos típicos de la IP pública</b>: desmarcado por defecto. Detrás del router del
+  cliente puede haber otros aparatos (otras cámaras, el router, un NAS...): marcarlo solo con <b>permiso para toda la IP</b>, no solo para el grabador.</td></tr>
+  <tr><td><span class="n">5</span></td><td><b>Técnico</b> (obligatorio), cliente, sitio y a quién se entrega.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>AUTORIZO</b>: el permiso del dueño del equipo. Queda registrado con las IP o dominios y si se pidieron los puertos típicos.</td></tr>
+  <tr><td><span class="n">7</span></td><td><b>Comprobar la IP</b>: empieza.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Resultados con el semáforo. El CSV queda en <code>reportes\verificacion_ip_FECHA.csv</code>.</td></tr>
+  <tr><td><span class="n">9</span></td><td>Detalle: qué puertos responden y quién contesta en cada uno, la serie, los hallazgos y, en una IP
+  pública, si el acceso del propio equipo está abierto en internet.</td></tr>
+</table>
+<h3>Qué comprueba</h3>
+<ul>
+  <li><b>Los puertos del equipo</b>: los de fábrica de Dahua (web 80/443/8080, RTSP 554, NetSDK 37777/37778,
+      Telnet 23, SSH 22) y el que se escriba. Los demás, solo con la casilla <span class="n">4</span>.</li>
+  <li><b>Si es un Dahua y su número de serie</b>, por su web (sin entrar) o por el certificado HTTPS de fábrica.</li>
+  <li><b>Video sin contraseña</b> (RTSP), <b>Telnet</b> y, con la serie, <b>P2P sin contraseña</b>.</li>
+  <li>En una <b>IP pública</b>: si el NetSDK o la web del grabador responden desde internet (<b>crítico</b>: cualquiera puede
+      intentar entrar probando contraseñas).</li>
+  <li>En una <b>IP de la red local</b>: además, modelo, firmware y vulnerabilidades (CVE) por el broadcast.</li>
+</ul>
+<div class="nota">Si en <b>esta</b> red hay un proxy o filtro corporativo (por ejemplo Zscaler), puede contestar él en
+los puertos 80 y 443 de cualquier IP. El programa lo detecta y lo dice: el resultado queda «no concluyente»
+y conviene repetir desde otra conexión (por ejemplo, el móvil).</div>
+</div>
+
+<!-- 10 -->
+<div class="seccion">
+<h2>11. Auditoría completa con contraseña</h2>
+<p>Con el usuario y la contraseña del equipo se ve todo lo que no se puede ver desde fuera: usuarios de fábrica
+que siguen activos, contraseñas débiles, puertos y servicios de riesgo, firmware y vulnerabilidades, etc. Genera el
+informe Word y un CSV con todo lo encontrado, el nivel de riesgo y las recomendaciones.</p>
+<figure><img src="anotadas/05_auditoria_completa.png" alt="Auditoría completa" style="max-width:80%"><figcaption>Se abre con el botón del panel izquierdo o con «Auditoría completa de este equipo».</figcaption></figure>
+<p>En la portada del informe van el <b>cliente</b>, el <b>técnico</b>, el <b>sitio</b> y, si se escribió en
+<b>Entregar a</b>, a quién se entrega: cada copia sale numerada y con su destinatario.</p>
+<ol>
+  <li><b>Número de serie o IP[:puerto]</b>: con número de serie va por P2P; con una IP va directo al puerto 37777 (u otro si se indica, por ejemplo <code>192.168.1.108:37778</code>). Varios, separados por comas: el mismo usuario y contraseña para todos, un informe por equipo y uno consolidado.</li>
+  <li><b>Usuario</b> (por defecto <code>admin</code>) y <b>Contraseña</b>.</li>
+  <li><b>Probar también los ~100 puertos típicos de su IP pública</b>: marcado por defecto, porque con la contraseña
+      el dueño da permiso. Desmarcarlo si el permiso es solo para el grabador: entonces, en su IP pública, solo se
+      prueban los puertos del propio equipo y el informe lo dice.</li>
+  <li><b>OK</b>. Tarda de uno a varios minutos; el avance se ve abajo y en el Registro.</li>
+  <li>Al terminar ofrece abrir la carpeta de resultados con el informe.</li>
+</ol>
+<div class="nota">La auditoría <b>solo mira</b>: no cambia nada en el equipo.
+Si durante la auditoría el programa necesita algo más (por ejemplo, permiso para revisar la red desde el grabador),
+lo pregunta en un cuadro aparte.</div>
+</div>
+
+<!-- 11 y 12 -->
+<div class="seccion">
+<h2>12. Mientras trabaja: avance y registro</h2>
+<figure><img src="anotadas/trabajando.png" alt="Avance y registro"></figure>
+<table>
+  <tr><th style="width:8%"></th><th>Qué es</th></tr>
+  <tr><td><span class="n">1</span></td><td><b>Barra de avance</b>: se mueve mientras hay algo en marcha; vacía cuando está en reposo.</td></tr>
+  <tr><td><span class="n">2</span></td><td><b>Qué está haciendo</b>: la última línea del trabajo; al terminar, el resultado y dónde se guardó.</td></tr>
+  <tr><td><span class="n">3</span></td><td><b>Registro</b>: muestra u oculta el detalle completo.</td></tr>
+  <tr><td><span class="n">4</span></td><td>El <b>registro</b>: todo lo que hace el programa, como en la consola. Útil si algo no sale como se esperaba.</td></tr>
+</table>
+<p>Mientras hay una comprobación en marcha, los botones de empezar quedan desactivados. Si se cierra la ventana
+en medio, pregunta antes.</p>
+
+<h2 style="margin-top:14pt">13. Dónde quedan los resultados</h2>
+<table>
+  <tr><th style="width:42%">Archivo (dentro del portable)</th><th>Contenido</th></tr>
+  <tr><td><code>reportes\verificacion_red_FECHA.csv</code></td><td>Revisión de la red: un equipo por fila con IP, serie, modelo, firmware, estado de inicialización, puertos, CVE (todas, explotadas y posibles), P2P, video, Telnet, hallazgos y <b>quién autorizó, qué red y cuándo</b>.</td></tr>
+  <tr><td><code>reportes\en_linea_FECHA.csv</code></td><td>Comprobación por número de serie, con <b>quién autorizó y cuándo</b>.</td></tr>
+  <tr><td><code>reportes\verificacion_ip_FECHA.csv</code></td><td>Comprobación por IP o dominio: tipo de IP, puertos, serie, hallazgos y <b>quién autorizó y cuándo</b>.</td></tr>
+  <tr><td><code>reportes\CLIENTE_EQUIPO_FECHA\</code></td><td>Auditoría completa: una carpeta por equipo con el informe y sus anexos (lista en la página siguiente).</td></tr>
+  <tr><td><code>logs\</code></td><td>Registro técnico, para revisar fallos.</td></tr>
+</table>
+<p>«Dentro del portable» quiere decir: junto al .exe de un solo archivo, o dentro de la carpeta del
+portable. Nada queda en el PC donde se ejecuta. Si se instaló en el PC, en <code>Documentos\Verificador Dahua</code>.
+Los CSV se abren con Excel (separador punto y coma); el botón <b>Exportar a Excel</b> guarda además la tabla
+en un .xlsx.</p>
+</div>
+
+<div class="seccion">
+<h3 style="margin-top:0">Los archivos de la auditoría completa</h3>
+<p>Cada auditoría deja una carpeta en <code>reportes</code> con el nombre del cliente, el equipo y la fecha
+(por ejemplo <code>CLIENTE_DE_EJEMPLO_192.168.1.108_37777_20261210_1030</code>). Dentro, todos los archivos empiezan
+por el equipo y la fecha:</p>
+<table style="font-size:9pt">
+  <tr><th style="width:34%">Archivo</th><th style="width:14%">Cuándo</th><th>Qué es</th></tr>
+  <tr><td><code>….docx</code></td><td>Siempre</td><td><b>Informe técnico</b> completo: equipo, usuarios, contraseñas débiles, puertos y servicios, CVE, hallazgos con su riesgo y qué hacer. Lleva en la portada el cliente, el técnico, el sitio y el número de copia con su destinatario.</td></tr>
+  <tr><td><code>….pdf</code></td><td>Con Word</td><td>El mismo informe en PDF, para entregarlo sin que se pueda editar (lo hace el Word del PC; sin Word, solo el .docx).</td></tr>
+  <tr><td><code>….csv</code></td><td>Siempre</td><td>Los mismos datos, una fila por equipo, para Excel.</td></tr>
+  <tr><td><code>…_resumen_cliente.pdf</code></td><td>Siempre</td><td><b>Resumen corto para el cliente</b>, en lenguaje sencillo: riesgo, problemas principales e indicios de intrusión. En .docx si no hay Word.</td></tr>
+  <tr><td><code>…_plan_accion.xlsx</code></td><td>Siempre</td><td><b>Plan de acción</b>: una tarea por hallazgo con prioridad, plazo y qué hacer, y columnas para seguir la corrección con el cliente.</td></tr>
+  <tr><td><code>…_cumplimiento.docx</code> y <code>.pdf</code></td><td>Siempre</td><td><b>Informe de cumplimiento</b> para el responsable de seguridad: alcance, método y estado de cada requisito por equipo (RGPD, LOPDGDD, ENS, ISO 27001, UNE-EN 62676) y lo que hay que comprobar en persona. El PDF, con Word.</td></tr>
+  <tr><td><code>…_borrador_brecha.docx</code></td><td>Si hay indicios</td><td>Solo si aparecen cuentas de un intruso: <b>borrador de notificación de brecha</b> de datos personales (RGPD art. 33), para que el responsable lo revise y lo presente.</td></tr>
+  <tr><td><code>…_usuarios.txt</code></td><td>Si los lee</td><td>Todo lo leído de cada usuario del equipo, para revisarlo a mano. <b>Nunca las contraseñas</b>: solo si el equipo las entrega, cuántos caracteres tienen y en qué forma.</td></tr>
+  <tr><td><code>…_movimiento_lateral.txt</code></td><td>Si se autorizó</td><td>«Qué vería un atacante desde el grabador»: los otros equipos de su red, si se dio permiso (AUTORIZO) en el cuadro que lo pregunta.</td></tr>
+  <tr><td><code>…_evidencia.json</code></td><td>Siempre</td><td>Lo leído del equipo en crudo (registro de eventos, usuarios sin contraseñas, sesiones, hora del equipo...): la prueba de lo que dice el informe.</td></tr>
+  <tr><td><code>…_huellas.txt</code></td><td>Siempre</td><td>La <b>huella SHA-256</b> de cada archivo de la carpeta. Si alguien cambia luego un archivo, su huella deja de coincidir: sirve para mostrar que el informe y la evidencia no se tocaron.</td></tr>
+</table>
+<p>Con <b>varios equipos</b> a la vez sale una carpeta por equipo y además un <b>informe consolidado</b>
+(Word, PDF y CSV) con todos ellos, incluidos los que no conectaron y por qué.</p>
+<p>Cada informe entregado se apunta además en <code>registro_entregas.csv</code> (fecha, copia, cliente, destinatario,
+técnico y huella de cada archivo), encadenado: no se puede cambiar una fila sin que se note.
+En el portable está en <code>datos_pc\DahuaAuditor</code>, dentro del propio portable; instalado, en
+<code>%LOCALAPPDATA%\DahuaAuditor</code>.</p>
+<div class="aviso">Los informes describen los fallos de seguridad del cliente y sus usuarios: no los mandes por
+canales abiertos ni los dejes en PCs ajenos.</div>
+</div>
+
+<!-- 13 -->
+<div class="seccion">
+<h2>14. Problemas frecuentes</h2>
+<table>
+  <tr><th style="width:34%">Qué pasa</th><th>Qué hacer</th></tr>
+  <tr><td>No aparece un equipo que está en la red</td><td>Repetir «Revisar la red» (a veces un equipo no contesta al broadcast). Si está en otra subred, marcar «También por la web» o cambiar la red a revisar. Comprobar que el cortafuegos de Windows permite el programa.</td></tr>
+  <tr><td>«sin NetSDK» en la barra superior</td><td>No se descargó el NetSDK (no se aceptó, o no había Internet) o el antivirus bloqueó alguna DLL de la carpeta <code>dll</code>. Volver a abrir el programa con Internet y aceptar la descarga, o <code>VerificadorDahua.exe --instalar-sdk</code>.</td></tr>
+  <tr><td>No se pudo descargar el NetSDK</td><td>Hace falta Internet hacia la web de Dahua. Si la red lo bloquea, descargarlo en otro PC y copiar su carpeta <code>dll</code> junto al programa.</td></tr>
+  <tr><td>«No se pudo hablar con las nubes de Dahua»</td><td>Revisar que haya Internet y que la red deja salir UDP al puerto 8800 (redes corporativas con proxy o filtrado suelen bloquearlo). Comprobar también que la <b>fecha y hora del PC</b> sean correctas.</td></tr>
+  <tr><td>P2P «sin veredicto» o equipo gris</td><td>El túnel no respondió a tiempo: repetir. Si en ese PC está abierto <b>SmartPSS</b> (u otro programa que use el P2P de Dahua), cerrarlo y esperar unos 3-5 minutos antes de repetir.</td></tr>
+  <tr><td>Windows o el antivirus lo bloquean al abrir</td><td>El programa no está firmado: permitirlo en el antivirus o en «Más información &rarr; Ejecutar de todas formas».</td></tr>
+  <tr><td>Por IP sale «no concluyente» o «proxy»</td><td>Un proxy o filtro de la red desde la que se comprueba contesta en lugar del equipo. Repetir desde otra conexión (por ejemplo, compartiendo Internet del móvil).</td></tr>
+  <tr><td>La auditoría completa no conecta</td><td>Revisar usuario y contraseña, y la IP o el puerto. El motivo exacto está en el Registro.</td></tr>
+  <tr><td>La lista de CVE es antigua</td><td>Botón <b>Actualizar CVE</b> (con Internet), o pedir una versión más reciente del verificador.</td></tr>
+  <tr><td>El .exe tarda en abrir</td><td>Es normal: cada vez descomprime el programa (unos segundos, más en un USB lento). Para que abra al momento, usar «Instalar en este PC» o la versión en carpeta.</td></tr>
+  <tr><td>«No se pudo preparar el Verificador Dahua»</td><td>Falta espacio en el disco (necesita unos 100 MB libres en la carpeta temporal) o el antivirus lo bloqueó. También puede ser una copia incompleta del .exe: copiarlo de nuevo.</td></tr>
+  <tr><td>«Acerca de» dice que la huella <b>NO coincide</b></td><td>El programa no es el que se generó (alguien lo cambió o la copia está dañada). No usarlo: pedir una copia nueva y comprobar su huella.</td></tr>
+  <tr><td>Quiero usarlo sin ventana</td><td><code>VerificadorDahua.exe --consola</code> abre el mismo verificador en modo texto.</td></tr>
+</table>
+
+</div>
+
+<div class="seccion">
+<h2>15. Uso responsable</h2>
+<ul>
+  <li>Revisar solo equipos y redes con <b>permiso del propietario</b>. El AUTORIZO queda registrado con el técnico, el cliente, la red (o los números de serie, o las IP) y la hora.</li>
+  <li>En una IP pública el permiso del grabador <b>no cubre</b> los demás aparatos del cliente: los ~100 puertos típicos de esa IP, solo con permiso para toda la IP.</li>
+  <li>Los CSV se abren en Excel sin riesgo: si un equipo contesta con un texto que Excel tomaría como fórmula
+      (empieza por <code>=</code>, <code>+</code>, <code>-</code> o <code>@</code>), se guarda como texto.</li>
+  <li>El verificador <b>solo mira</b>: sin contraseña no prueba contraseñas ni entra en los equipos, y con contraseña no cambia la configuración.</li>
+  <li>Los resultados describen fallos de seguridad de un cliente: guardar y enviar el USB, el .zip y los informes con cuidado.</li>
+</ul>
+</div>
+
+</body>
+</html>

@@ -124,6 +124,18 @@ class Generar(Base):
         with open(os.path.join(destino, portable.MANUAL), encoding="utf-8") as f:
             self.assertEqual(f.read(), "pdf de docs")
 
+    def test_manual_en_ingles_tambien(self):
+        escribir(os.path.join(self.origen, portable.MANUAL), "es")
+        escribir(os.path.join(self.origen, portable.MANUAL_EN), "en")
+        destino, _z, _t = silencio(portable.generar_portable, self.origen, self.destino,
+                                   False, AHORA)
+        for nombre, texto in ((portable.MANUAL, "es"), (portable.MANUAL_EN, "en")):
+            with open(os.path.join(destino, nombre), encoding="utf-8") as f:
+                self.assertEqual(f.read(), texto)
+        self.assertEqual(portable.ruta_manual_proyecto(portable.MANUAL_EN),
+                         os.path.join(os.path.dirname(os.path.abspath(portable.__file__)), "docs",
+                                      portable.MANUAL_EN))
+
     def test_sin_manual_avisa_y_genera(self):
         avisos = []
         with mock.patch.object(portable, "ruta_manual_proyecto", return_value=None):

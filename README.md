@@ -31,6 +31,11 @@ video sin contraseña.
 
 ![Comprobación por número de serie](docs/img/por_numero_de_serie.png)
 
+**Por IP o dominio** (pública, de la red local o DDNS): qué puertos del equipo responden,
+si es un Dahua y su serie, y si su acceso está abierto en internet.
+
+![Comprobación por IP](docs/img/por_ip.png)
+
 **Mientras revisa**, el registro muestra cada paso:
 
 ![Registro en vivo de la revisión](docs/img/registro_en_vivo.png)
@@ -61,13 +66,14 @@ mismas funciones que una auditoría real.
    red local saca además modelo, firmware y CVE por el broadcast. Por defecto solo prueba
    los puertos del equipo (los de fábrica de Dahua y el que escribas); los ~100 puertos
    típicos de una IP pública, solo si lo marcas, porque detrás del router puede haber otros
-   aparatos del cliente y el permiso tiene que cubrir toda la IP. La auditoría completa
-   sigue la misma regla.
+   aparatos del cliente y el permiso tiene que cubrir toda la IP.
 3. **Equipos de esta red local** (búsqueda por broadcast y, si quieres, por la web de
    todo el segmento): modelo, firmware, vulnerabilidades (CVE) que le afectan por modelo y
    versión, si está sin inicializar y, por su serie, si tiene P2P sin contraseña.
 4. **Auditoría completa con usuario y contraseña** (por serie, IP o una lista en Excel):
-   lo mismo que el informe del Dahua Auditor, pero sin ofrecer correcciones.
+   lo mismo que el informe del Dahua Auditor, pero sin ofrecer correcciones. Aquí los ~100
+   puertos típicos de su IP pública sí van por defecto (con la contraseña el dueño da
+   permiso); se pueden quitar, y entonces solo se prueban los del propio equipo.
 5. **Actualizar la lista de vulnerabilidades** (`cve_dahua.json`) desde NVD (NIST) y el
    catálogo KEV de CISA.
 
@@ -233,6 +239,19 @@ python tools\generar_portable.py
 huella en `FIRMA_CERT` antes de compilar (`set FIRMA_CERT=0123...`). Hace falta
 `signtool.exe` (Windows SDK).
 
+**Manual en PDF**, en español (`docs\Manual_Verificador_Portable.pdf`) y en inglés
+(`docs\Manual_Verificador_Portable_en.pdf`): «Ayuda» abre el del idioma de la ventana y
+`build.bat` copia los dos junto al programa. Se generan desde `docs\manual\manual.html` y
+`docs\manual\manual_en.html` con
+
+```bat
+powershell -ExecutionPolicy Bypass -File docs\manual\generar.ps1
+```
+
+Por cada idioma abre la ventana con datos de ejemplo inventados (no se conecta a nada), hace
+las capturas, las marca, imprime el PDF con Edge y renueva también las capturas de este README
+(`docs\img`). Hay que generarlo antes de `build.bat` para que el portable lleve el nuevo.
+
 ## Pruebas
 
 ```bat
@@ -255,6 +274,7 @@ cifrado_informes.py       informes cifrados (.dhcif)
 idioma.py, textos_en.json español / inglés
 cve_dahua.json            vulnerabilidades conocidas (NVD y CISA KEV)
 tools\                    compilación, lanzador del portable, licencias
+docs\manual\              el manual: texto (manual.html), capturas y PDF (generar.ps1)
 terceros\dh_p2p\          protocolo P2P de Dahua (dh-p2p, MIT)
 terceros\dh-fwd\          cómo compilar dh-fwd.exe (no incluido)
 tests\                    pruebas

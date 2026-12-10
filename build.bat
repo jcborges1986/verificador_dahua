@@ -171,6 +171,7 @@ if exist "bin\dh-fwd.exe" (
     echo [AVISO] No esta bin\dh-fwd.exe: el verificador no podra abrir el tunel P2P por numero de serie.
 )
 if exist "docs\Manual_Verificador_Portable.pdf" copy /Y "docs\Manual_Verificador_Portable.pdf" "%DESTINO%\Manual_Verificador_Portable.pdf" >nul
+if exist "docs\Manual_Verificador_Portable_en.pdf" copy /Y "docs\Manual_Verificador_Portable_en.pdf" "%DESTINO%\Manual_Verificador_Portable_en.pdf" >nul
 python tools\version_build.py "%DESTINO%\version.txt"
 
 REM Firma digital (opcional): con un certificado de firma de codigo instalado en Windows,
