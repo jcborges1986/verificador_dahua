@@ -4559,13 +4559,21 @@ _PUERTOS_DE_RIESGO = [
 ]
 
 
-def _escanear_puertos_riesgo(ip, timeout=1.5):
+# Con una IP pública sin permiso para toda la IP: solo los de riesgo que son del propio
+# Dahua (los demás pueden ser de otros aparatos detrás del router; decisión 10/12/2026).
+_PUERTOS_DE_RIESGO_DEL_EQUIPO = (23, 22, 554, 37777, 37778)
+_PUERTOS_WEB_DEL_EQUIPO = (80, 443, 8080, 8443)
+
+
+def _escanear_puertos_riesgo(ip, timeout=1.5, solo=None):
     """Chequeo simple de conectividad TCP (no un scan de vulnerabilidades)
     contra puertos que en un DVR/NVR/cámara suelen quedar abiertos sin
     necesidad y son vectores de ataque conocidos (ej. Telnet/SSH de fábrica,
     explotados históricamente por botnets tipo Mirai en cámaras IP)."""
     abiertos = []
     for puerto, nombre in _PUERTOS_DE_RIESGO:
+        if solo is not None and puerto not in solo:
+            continue
         try:
             with socket.create_connection((ip, puerto), timeout=timeout):
                 abiertos.append(f"{nombre}({puerto})")
@@ -7234,14 +7242,16 @@ def _identificar_servicio_binario(ip, puerto, timeout=3.0):
 _PUERTOS_WEB_LOCAL = (80, 8080, 81, 88, 8000, 8081, 8888, 9000, 443, 8443)
 
 
-def _detectar_web_local(ip, timeout=1.5):
+def _detectar_web_local(ip, timeout=1.5, puertos=None):
     """Puertos en los que el equipo (en red local) sirve su web. Devuelve
-    (texto para el informe, puerto https o None, [(esquema, puerto)])."""
+    (texto para el informe, puerto https o None, [(esquema, puerto)]). 'puertos': los
+    que se prueban (por defecto _PUERTOS_WEB_LOCAL)."""
     import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(_PUERTOS_WEB_LOCAL)) as ex:
-        abiertos = [p for p, ok in zip(_PUERTOS_WEB_LOCAL,
+    puertos = tuple(puertos or _PUERTOS_WEB_LOCAL)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(puertos)) as ex:
+        abiertos = [p for p, ok in zip(puertos,
                                        ex.map(lambda p: _abre_tcp(ip, p, timeout),
-                                              _PUERTOS_WEB_LOCAL)) if ok]
+                                              puertos)) if ok]
     webs, puerto_https = [], None
     for puerto in abiertos:
         ident = _identificar_servicio_web(ip, puerto)
@@ -7253,7 +7263,7 @@ def _detectar_web_local(ip, timeout=1.5):
         webs.append((esquema, puerto, ident))
     if not webs:
         return ("No responde ninguna web en los puertos habituales ("
-                + ", ".join(map(str, _PUERTOS_WEB_LOCAL)) + ")"), None, []
+                + ", ".join(map(str, puertos)) + ")"), None, []
     partes = [f"{e}://{ip}:{p}" + (f" ({i})" if i else "") for e, p, i in webs]
     texto = "Web en " + "; ".join(partes)
     if not any(p == 80 for _e, p, _i in webs) and not any(p == 443 for _e, p, _i in webs):
@@ -13605,17 +13615,18 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
               "(Telnet, SSH, RTSP, ONVIF, Dahua NetSDK 37777/37778, UPnP; en equipos P2P, "
               "qué puertos responden desde internet en su IP pública - agrega unos "
               "segundos por equipo) (s/n)? ", not consolidado):
-            # Los ~100 puertos típicos de la IP pública, solo si se pide (decisión
-            # 10/12/2026): en --reporte y en la opción 11 lo dice la portada
-            # («puertos_tipicos», por defecto no); a mano, se pregunta si hace falta.
+            # Los ~100 puertos típicos de la IP pública (decisiones 10/12/2026): en la
+            # auditoría completa, sí por defecto (hay contraseña: permiso del dueño); se
+            # pueden quitar. En --reporte y en la opción 11 lo dice la portada
+            # («puertos_tipicos»); a mano, se pregunta si hace falta.
             if auto is not None:
-                tipicos = bool(auto.get("puertos_tipicos"))
+                tipicos = bool(auto.get("puertos_tipicos", True))
             elif any(d.get('ip_publica') for d in resultados):
-                tipicos = si("¿Probar también los ~100 puertos típicos de la IP pública? Detrás "
-                             "del router puede haber otros aparatos del cliente: solo con "
-                             "permiso para toda la IP (s/N): ", False)
+                tipicos = input("¿Probar también los ~100 puertos típicos de la IP pública? "
+                                "Detrás del router puede haber otros aparatos del cliente "
+                                "(S/n): ").strip().lower() not in ("n", "no")
             else:
-                tipicos = False
+                tipicos = True
             for dev in resultados:
                 ip = dev.get('ip_lan') or dev.get('destino')
                 # Equipo por P2P: no hay IP local que escanear, pero si la nube
@@ -13638,11 +13649,16 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
                     print(f"[i] {ip} es el túnel P2P: no se escanean puertos (serían los de esta PC).")
                     continue
                 print(f"[i] Revisando puertos de riesgo, HTTPS y RTSP en {ip}...")
-                dev['puertos_riesgo'] = _escanear_puertos_riesgo(ip)
+                # Entrado por su IP pública sin los típicos: solo los puertos del propio
+                # equipo (en esa IP, los demás pueden ser de otros aparatos del cliente).
+                solo_equipo = (not tipicos and ip_publica and ip_publica == dev.get('destino'))
+                dev['puertos_riesgo'] = _escanear_puertos_riesgo(
+                    ip, solo=_PUERTOS_DE_RIESGO_DEL_EQUIPO if solo_equipo else None)
                 dev['_ip_puertos_riesgo'] = ip  # dice si lo abierto es la red local o internet
                 puerto_https = 443
                 try:
-                    web_txt, puerto_https_web, webs = _detectar_web_local(ip)
+                    web_txt, puerto_https_web, webs = _detectar_web_local(
+                        ip, puertos=_PUERTOS_WEB_DEL_EQUIPO if solo_equipo else None)
                     dev['web_local'] = web_txt
                     puerto_https = puerto_https_web or 443
                     print(f"     {web_txt}")
@@ -16785,8 +16801,8 @@ def opcion_reporte_rapido(sdk_manager, modo_seguridad):
     cliente, tecnico, sitio, destinatario = _pedir_cliente_y_tecnico()
     tipicos = _entrada(
         "¿Probar también los ~100 puertos típicos de la IP pública del equipo? Detrás del "
-        "router puede haber otros aparatos del cliente: solo con permiso para toda la IP "
-        "(s/N): ").strip().lower() in ("s", "si", "sí")
+        "router puede haber otros aparatos del cliente (S/n): ").strip().lower() not in (
+        "n", "no")
     portada = {"cliente": cliente, "autor": tecnico, "sitio": sitio,
                "destinatario": destinatario, "puertos_tipicos": tipicos,
                # opción 11: hay alguien delante (ver _hay_operador_un_equipo)

@@ -1025,7 +1025,7 @@ class VentanaPortable(tk.Tk):
                    "autor": self.var_tecnico.get().strip().upper() or None,
                    "sitio": self.var_sitio.get().strip().upper() or None,
                    "destinatario": self.var_destinatario.get().strip().upper() or None,
-                   "puertos_tipicos": getattr(d, "tipicos", False) is True}
+                   "puertos_tipicos": getattr(d, "tipicos", True) is not False}
         varios = len(objetivos) > 1
         if not varios:
             # Con un solo equipo hay alguien delante: «Qué vería un atacante desde el
@@ -1422,7 +1422,9 @@ class _DialogoAuditoria(simpledialog.Dialog):
         self.usuario = usuario or "admin"
         self.foco_clave = foco_clave
         self.resultado = None
-        self.tipicos = False   # los ~100 puertos típicos de la IP pública (decisión 10/12/2026)
+        # Los ~100 puertos típicos de la IP pública: sí por defecto en la auditoría completa
+        # (decisión 10/12/2026: hay contraseña, permiso del dueño); se pueden quitar.
+        self.tipicos = True
         super().__init__(padre, "Auditoría completa con contraseña")
 
     def body(self, m):
@@ -1446,10 +1448,10 @@ class _DialogoAuditoria(simpledialog.Dialog):
             self.vars.append(var)
             if i == (3 if self.inicial or self.foco_clave else 1):
                 self._foco = e
-        self.var_tipicos = tk.BooleanVar(value=False)
+        self.var_tipicos = tk.BooleanVar(value=True)
         tk.Checkbutton(m, text="Probar también los ~100 puertos típicos de su IP pública "
-                               "(detrás del router puede haber otros aparatos: solo con "
-                               "permiso para toda la IP del cliente)",
+                               "(desmárcalo si el permiso es solo para el grabador: detrás del "
+                               "router puede haber otros aparatos del cliente)",
                        variable=self.var_tipicos, justify="left", wraplength=420).grid(
             row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         return self._foco
@@ -1468,6 +1470,25 @@ class _DialogoAuditoria(simpledialog.Dialog):
         self.tipicos = bool(self.var_tipicos.get())
 
 
+def al_frente(ventana):
+    """Al abrir: maximizada y delante de los demás programas (visto 10/12/2026: se abría
+    detrás y en ventana pequeña). Un momento «siempre encima» la sube aunque Windows no
+    le dé el foco (el .exe de un solo archivo la abre desde otro proceso, el lanzador);
+    luego se quita, para no tapar lo que se abra después."""
+    try:
+        ventana.state("zoomed")
+    except tk.TclError:
+        pass
+    ventana.deiconify()
+    ventana.lift()
+    try:
+        ventana.attributes("-topmost", True)
+        ventana.after(600, lambda: ventana.attributes("-topmost", False))
+    except tk.TclError:
+        pass
+    ventana.focus_force()
+
+
 def main():
     if os.name == "nt":
         try:
@@ -1475,7 +1496,9 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
-    VentanaPortable().mainloop()
+    v = VentanaPortable()
+    v.after(0, lambda: al_frente(v))
+    v.mainloop()
 
 
 if __name__ == "__main__":

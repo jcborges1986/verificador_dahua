@@ -57,6 +57,11 @@ static class Lanzador
     static extern bool SetDefaultDllDirectories(uint flags);
     const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
 
+    // El verificador es otro proceso: sin este permiso, Windows no le deja ponerse
+    // delante y su ventana se abría detrás de los demás programas (visto 10/12/2026).
+    [DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int idProceso);
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -101,6 +106,7 @@ static class Lanzador
             psi.EnvironmentVariables["DAHUA_PORTABLE_EXE"] = yo;
             using (Process p = Process.Start(psi))
             {
+                AllowSetForegroundWindow(p.Id);
                 p.WaitForExit();
                 return p.ExitCode;
             }

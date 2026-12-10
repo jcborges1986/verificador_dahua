@@ -416,6 +416,13 @@ def _asegurar_ventana(carpeta_dll, raiz):
     from tkinter import messagebox, ttk
 
     raiz.withdraw()
+    # Delante de los demás programas: con la raíz escondida, Windows abría los avisos y la
+    # barra detrás (visto 10/12/2026 en el .exe de la Release). «Siempre encima» en la
+    # raíz lo heredan los avisos; la ventana de la barra lo pide aparte.
+    try:
+        raiz.attributes("-topmost", True)
+    except tk.TclError:
+        pass
     try:
         titulo = _t("NetSDK de Dahua")
         if not messagebox.askyesno(titulo, texto_licencia(), parent=raiz):
@@ -425,6 +432,12 @@ def _asegurar_ventana(carpeta_dll, raiz):
         win.title(titulo)
         win.resizable(False, False)
         win.protocol("WM_DELETE_WINDOW", lambda: None)   # no se cierra a medias
+        try:
+            win.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        win.lift()
+        win.focus_force()
         etiqueta = tk.Label(win, text=_t("Descargando el NetSDK de Dahua..."), padx=16, pady=10)
         etiqueta.pack()
         barra = ttk.Progressbar(win, length=360, maximum=100)
