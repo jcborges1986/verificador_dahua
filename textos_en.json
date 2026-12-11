@@ -1632,6 +1632,8 @@
 "Su red (IP, máscara, puerta de enlace, DNS)": "Its network (IP, mask, gateway, DNS)",
 "Sus cámaras IP": "Its IP cameras",
 "SÍ: el equipo acepta el túnel P2P sin contraseña (con solo el número de serie se llega a sus puertos)": "YES: the device accepts the P2P tunnel without a password (with only the serial number its ports can be reached)",
+"SÍ: el equipo acepta el túnel P2P sin contraseña (con solo el número de serie se llega a sus puertos; contestó su RTSP por el túnel)": "YES: the device accepts the P2P tunnel without a password (with only the serial number its ports can be reached; its RTSP service answered through the tunnel)",
+"SÍ: el equipo acepta el túnel P2P sin contraseña (con solo el número de serie se llega a sus puertos; contestó su web por el túnel)": "YES: the device accepts the P2P tunnel without a password (with only the serial number its ports can be reached; its web interface answered through the tunnel)",
 "Sí / No": "Yes / No",
 "TELNET ABIERTO (servicio de mantenimiento de fábrica)": "TELNET OPEN (factory maintenance service)",
 "TELNET HABILITADO": "TELNET ENABLED",
@@ -2983,5 +2985,16 @@
 "corrige:": "fixed in:",
 "explotada activamente": "actively exploited",
 "cargando el NetSDK…": "loading the NetSDK…",
-"sin NetSDK": "no NetSDK"
+"sin NetSDK": "no NetSDK",
+"). No se han revisado.": "). They have not been checked.",
+", fuera de la red que autorizaste (": ", outside the network you authorized (",
+"Equipos en otra red": "Devices on another network",
+"[i] Hay equipos Dahua en": "[i] There are Dahua devices in",
+"[i] Sin autorización no se revisa": "[i] Without authorization, not checking",
+"equipo(s) Dahua con IP de otra red (": "Dahua device(s) with an IP from another network (",
+"Contestaron": "Found",
+"¿Pongo": "Put",
+"en «Red» para revisarla? Hará falta escribir AUTORIZO otra vez, solo si el cliente también te da permiso para esa red.": "in «Network» to check it? You will need to type AUTHORIZE again, only if the client also gives you permission for that network.",
+"Red cambiada a": "Network changed to",
+": escribe AUTORIZO y pulsa «Revisar la red».": ": type AUTHORIZE and press «Scan the network»."
 }

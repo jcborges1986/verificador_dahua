@@ -1019,12 +1019,33 @@ def _ip_en_red(ip, red):
         return False
 
 
+def redes_sugeridas(ips, excepto=None):
+    """Las redes /24 de las IP que contestaron al broadcast fuera de la red
+    autorizada (visto real 11/12/2026: el PC en una red y los equipos en otra
+    del mismo cable), sin repetir y sin 'excepto'. Solo IPv4 privadas: es para
+    proponer otra red del mismo cable, nunca una pública."""
+    redes = []
+    for ip in ips:
+        try:
+            dir_ip = ipaddress.ip_address(str(ip).strip())
+        except ValueError:
+            continue
+        if dir_ip.version != 4 or not dir_ip.is_private or dir_ip.is_loopback:
+            continue
+        red = ipaddress.ip_network(f"{dir_ip}/24", strict=False)
+        if red != excepto and red not in redes:
+            redes.append(red)
+    return redes
+
+
 def revisar_red(red, autorizacion, buscar=None, buscar_web=False, comprobar_nube=True,
-                sondear=None, nube=None, sdk_manager=None):
+                sondear=None, nube=None, sdk_manager=None, fuera_de_red=None):
     """Lo que se mira de la red local, sin preguntar nada (lo usan el menú de
     texto y la ventana). Sin una autorización válida para esa red no hace nada
     (movimiento_lateral.SinAutorizacion). Devuelve la lista de equipos (dicts),
-    ordenada por IP; vacía si no apareció ninguno."""
+    ordenada por IP; vacía si no apareció ninguno. En 'fuera_de_red' (una lista)
+    deja las IP que contestaron al broadcast fuera de 'red', sin tocarlas, para
+    proponer su red (redes_sugeridas)."""
     ns = _ns()
     import movimiento_lateral as ml
     ml.comprobar_autorizacion(autorizacion, red)
@@ -1043,6 +1064,8 @@ def revisar_red(red, autorizacion, buscar=None, buscar_web=False, comprobar_nube
         # no están en la autorización y no se tocan (ni web, ni RTSP, ni la nube).
         if not _ip_en_red(f["ip"], red):
             fuera.append(f"{f['ip']} ({sn})")
+            if fuera_de_red is not None:
+                fuera_de_red.append(f["ip"])
             continue
         filas[f["ip"]] = f
     if fuera:
@@ -1115,8 +1138,28 @@ def verificar_red_local(sdk_manager, preguntar=None, red=None, buscar=None, sond
     comprobar_nube = preguntar(
         "¿Comprobar por la nube de Dahua si los equipos abren el P2P sin contraseña "
         "(necesita Internet) (S/n)? ").strip().lower() not in ("n", "no")
+    fuera = []
     lista = revisar_red(red, autorizacion, buscar, buscar_web, comprobar_nube, sondear, nube,
-                        sdk_manager)
+                        sdk_manager, fuera_de_red=fuera)
+    resultado = _mostrar_y_guardar_red(lista, red, autorizacion, ahora)
+    for otra in redes_sugeridas(fuera, red):
+        # Los equipos están en otra red del mismo cable: se propone esa, con su propio
+        # AUTORIZO (la autorización es por red) (pedido 11/12/2026).
+        print(f"\n[i] Hay equipos Dahua en {otra}, fuera de la red que autorizaste ({red}).")
+        otra_aut = ml.pedir_autorizacion(otra, cliente, tecnico, preguntar, ahora=ahora)
+        if otra_aut is None:
+            print(f"[i] Sin autorización no se revisa {otra}.")
+            continue
+        ns.log.info("Portable: red %s autorizada por %s (%s) a las %s (propuesta: equipos "
+                    "fuera de %s)", otra, tecnico or "—", cliente or "—", otra_aut["fecha"], red)
+        mas = revisar_red(otra, otra_aut, buscar, False, comprobar_nube, sondear, nube,
+                          sdk_manager)
+        resultado = _mostrar_y_guardar_red(mas, otra, otra_aut, ahora) or resultado
+    return resultado
+
+
+def _mostrar_y_guardar_red(lista, red, autorizacion, ahora=None):
+    """Imprime los equipos de una red revisada y guarda su CSV. (lista, ruta) o None."""
     if not lista:
         print("[-] No apareció ningún equipo Dahua en esta red.")
         return None

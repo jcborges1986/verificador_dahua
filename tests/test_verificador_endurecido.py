@@ -308,9 +308,14 @@ class DatosSoloEnElPortable(unittest.TestCase):
                 self.assertEqual(os.environ["TMP"], temporal)
                 self.assertEqual(tempfile.gettempdir(), temporal)
                 self.assertTrue(temporal.startswith(usb) and config.startswith(usb))
-                # Lo de una vez que se cortó, borrado; y se borra todo al salir.
+                # Lo de una vez que se cortó: fuera de la temporal, pero su registro de
+                # dh-fwd guardado en logs\\dh-fwd; al salir, lo mismo (11/12/2026).
                 self.assertEqual(os.listdir(temporal), [])
-                al_salir.assert_called_once_with(shutil.rmtree, temporal, True)
+                guardados = os.listdir(os.path.join(usb, "logs", "dh-fwd"))
+                self.assertEqual(len(guardados), 1)
+                self.assertTrue(guardados[0].endswith("_dh_fwd_viejo.log"))
+                al_salir.assert_called_once_with(netsd._guardar_logs_dhfwd, temporal,
+                                                 os.path.join(usb, "logs", "dh-fwd"))
         finally:
             tempfile.tempdir = antes
 

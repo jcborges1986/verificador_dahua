@@ -294,6 +294,39 @@ class RedLocal(Base):
         self.assertEqual(fila["cliente"], "Cliente X")
         self.assertIn("P2P SIN CONTRASEÑA", fila["hallazgos"])
 
+    def test_propone_la_red_de_los_equipos(self):
+        """Visto real 11/12/2026: el PC en una red y los equipos en otra del mismo cable.
+        Se propone 192.168.1.0/24 con su propio AUTORIZO y se revisa esa."""
+        respuestas = iter(["Pedro", "", "AUTORIZO", "n", "n", "AUTORIZO"])
+        red_pc = ipaddress.ip_network("192.168.50.0/24")
+        filas, ruta = silencio(portable.verificar_red_local, None,
+                               lambda p: next(respuestas), red=red_pc,
+                               buscar=self._buscar, sondear=lambda *a: None,
+                               nube=lambda s: [], ahora=AHORA)
+        self.assertEqual([f["ip"] for f in filas], ["192.168.1.20"])
+        with open(ruta, encoding="utf-8-sig") as f:
+            fila = list(csv.DictReader(f, delimiter=";"))[0]
+        self.assertEqual(fila["red_autorizada"], "192.168.1.0/24")
+
+    def test_sin_autorizo_para_la_otra_red_no_la_revisa(self):
+        respuestas = iter(["Pedro", "", "AUTORIZO", "n", "n", ""])
+        sondeos = []
+        r = silencio(portable.verificar_red_local, None, lambda p: next(respuestas),
+                     red=ipaddress.ip_network("192.168.50.0/24"), buscar=self._buscar,
+                     sondear=lambda ip, puerto=80: sondeos.append(ip),
+                     nube=lambda s: self.fail("no se pidió la nube"), ahora=AHORA)
+        self.assertIsNone(r)
+        self.assertEqual(sondeos, [])
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_redes_sugeridas(self):
+        red = ipaddress.ip_network("192.168.50.0/24")
+        self.assertEqual(
+            portable.redes_sugeridas(["192.168.1.20", "192.168.1.21", "192.168.50.5",
+                                      "8.8.8.8", "no-ip", "10.1.2.3"], red),
+            [ipaddress.ip_network("192.168.1.0/24"), ipaddress.ip_network("10.1.2.0/24")])
+        self.assertEqual(portable.redes_sugeridas([], red), [])
+
     def test_busqueda_web_del_segmento(self):
         respuestas = iter(["Pedro", "", "AUTORIZO", "s", "n"])
         red = ipaddress.ip_network("10.0.0.0/30")

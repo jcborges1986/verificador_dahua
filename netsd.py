@@ -226,8 +226,10 @@ def _datos_solo_en_portable():
     capturas y los temporales (registros de dh-fwd y del túnel, con series y puertos de
     los equipos) van a la carpeta de datos del portable (el USB): se redirigen
     LOCALAPPDATA, TEMP y TMP de este proceso y de los que abre (dh-fwd). Los temporales
-    se borran al cerrar. Devuelve (carpeta de config, carpeta temporal) o None si la
-    carpeta de datos no se puede escribir (entonces se sigue como antes)."""
+    se borran al cerrar, menos los registros de dh-fwd, que pasan a logs\\dh-fwd (junto
+    a dahua_auditor.log) para poder revisar después un túnel que falló. Devuelve
+    (carpeta de config, carpeta temporal) o None si la carpeta de datos no se puede
+    escribir (entonces se sigue como antes)."""
     import atexit
     import tempfile
     datos = _carpeta_datos_portable()
@@ -235,7 +237,8 @@ def _datos_solo_en_portable():
     temporal = os.path.join(datos, "tmp")
     try:
         os.makedirs(config, exist_ok=True)
-        shutil.rmtree(temporal, ignore_errors=True)   # lo de una vez que se cortó
+        # Lo de una vez que se cortó: sus registros de dh-fwd a logs\\dh-fwd, el resto fuera.
+        _guardar_logs_dhfwd(temporal, os.path.join(datos, "logs", "dh-fwd"))
         os.makedirs(temporal, exist_ok=True)
     except OSError:
         log.warning("No se puede escribir en %s: config y temporales quedan en este PC", datos)
@@ -243,8 +246,43 @@ def _datos_solo_en_portable():
     os.environ["LOCALAPPDATA"] = config
     os.environ["TEMP"] = os.environ["TMP"] = temporal
     tempfile.tempdir = temporal
-    atexit.register(shutil.rmtree, temporal, True)
+    atexit.register(_guardar_logs_dhfwd, temporal, os.path.join(datos, "logs", "dh-fwd"))
     return config, temporal
+
+
+_MAX_LOGS_DHFWD = 200   # registros de dh-fwd que se guardan (los más nuevos)
+
+
+def _guardar_logs_dhfwd(temporal, destino, maximo=None):
+    """Al cerrar el portable: los registros de dh-fwd y del túnel de la carpeta
+    temporal (dh_fwd_*.log, dh_tunel_*.log) pasan a 'destino' (logs\\dh-fwd) y
+    luego se borra la temporal. Antes se borraban con ella y no se podía mirar
+    por qué un túnel no abrió (visto real 11/12/2026). Se guardan los 'maximo'
+    más nuevos."""
+    import glob
+    maximo = _MAX_LOGS_DHFWD if maximo is None else maximo
+    try:
+        logs = [r for patron in ("dh_fwd_*.log", "dh_tunel_*.log")
+                for r in glob.glob(os.path.join(temporal, patron))]
+        if logs:
+            os.makedirs(destino, exist_ok=True)
+            for ruta in logs:
+                nombre = os.path.basename(ruta)
+                sello = time.strftime("%Y%m%d_%H%M%S", time.localtime(os.path.getmtime(ruta)))
+                try:
+                    shutil.move(ruta, os.path.join(destino, f"{sello}_{nombre}"))
+                except OSError:
+                    pass
+        guardados = sorted(glob.glob(os.path.join(destino, "*.log")), key=os.path.getmtime)
+        for viejo in guardados[:max(0, len(guardados) - maximo)]:
+            try:
+                os.remove(viejo)
+            except OSError:
+                pass
+    except Exception:
+        log.debug("No se pudieron guardar los registros de dh-fwd", exc_info=True)
+    finally:
+        shutil.rmtree(temporal, True)
 
 
 def _abrir_sesion_informes():
@@ -14433,7 +14471,10 @@ def _carpeta_trabajo_dhfwd():
     a .5). El dh-fwd.log que hubiera quedado en la carpeta del programa se mueve
     también a logs\\."""
     import registro_log
-    carpeta = os.path.join(_carpeta_programa(), "logs")
+    # El portable (sobre todo el .exe de un solo archivo, que corre en una carpeta
+    # temporal que se borra al cerrar): en logs\\ de su carpeta de datos.
+    base = _carpeta_datos_portable() if _modo_portable() else _carpeta_programa()
+    carpeta = os.path.join(base, "logs")
     try:
         os.makedirs(carpeta, exist_ok=True)
         ruta = os.path.join(carpeta, "dh-fwd.log")
@@ -15023,17 +15064,65 @@ def _auditar_por_tunel_web(exe, serial, usuario, password, perfil, espera=40.0,
             pass
 
 
-def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0):
+_ESPERA_DATOS_TUNEL = 20.0   # segundos mínimos para que conteste algo por el túnel
+
+
+def _pide_clave_dhfwd(low):
+    """¿La salida de dh-fwd (en minúsculas) dice que el equipo pide contraseña?
+    «403» solo como código («403 forbidden», «code=403»): suelto podría ser
+    parte de un puerto o de un número de serie."""
+    return (any(p in low for p in ("requires authentication", "devpwd", "invalidsalt",
+                                   "invaliddigest", "unauthorized", "403 forbidden"))
+            or "code=403" in low)
+
+
+def _contesta_por_tunel(puerto_local, protocolo, espera=8.0):
+    """¿Llega algo del equipo por el túnel? Se le pide la página de inicio de
+    su web (GET /) o las opciones de su RTSP (OPTIONS), que contestan sin
+    contraseña y no cambian nada. True si contesta como HTTP/RTSP, False si no."""
+    if protocolo == "rtsp":
+        pedido = (f"OPTIONS rtsp://127.0.0.1:{puerto_local}/ RTSP/1.0\r\n"
+                  "CSeq: 1\r\n\r\n").encode()
+        esperado = b"RTSP/"
+    else:
+        pedido = b"GET / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n"
+        esperado = b"HTTP/"
+    try:
+        with socket.create_connection(("127.0.0.1", puerto_local), timeout=espera) as s:
+            s.settimeout(espera)
+            s.sendall(pedido)
+            datos = s.recv(64)
+    except OSError:
+        return False
+    return datos.startswith(esperado)
+
+
+def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
+                          puertos=None):
     """¿El equipo deja abrir el túnel P2P sin su contraseña? En firmwares
     viejos, con solo el número de serie cualquiera llega a sus puertos por la
     nube de Dahua (lo que aprovecha p2pwn); los nuevos contestan "p2p-channel
     requires authentication" (visto real 31/10/2026). Solo se abre el túnel y
-    se cierra: no se entra al equipo ni se manda nada por él."""
+    se cierra: no se entra al equipo.
+
+    «Listening on» solo dice que dh-fwd abrió el puerto en este PC: si el
+    equipo no contesta al p2p-channel, dh-fwd sigue igual por relay (visto
+    real 11/12/2026). Por eso, para dar VULNERABLE, por el mismo túnel se pide
+    la página de inicio de su web y las opciones de su RTSP (sin contraseña,
+    sin cambiar nada): si alguno contesta, pasan datos sin contraseña. Si no
+    contesta ninguno, None (sin veredicto). 'puertos': los de la nube
+    (_puertos_web_nube); si falta, se consultan."""
     import tempfile
-    puerto_local = _puerto_libre_local()
-    log_path = os.path.join(tempfile.gettempdir(), f"dh_fwd_sinclave_{puerto_local}.log")
+    if puertos is None:
+        puertos = _puertos_web_nube(serial)
+    pruebas = [("http", int(puertos.get("httpport") or 80)),
+               ("rtsp", int(puertos.get("rtspport") or 554))]
+    remotos = [int(puerto_remoto)] + [p for _n, p in pruebas if p != int(puerto_remoto)]
+    locales = [_puerto_libre_local() for _ in remotos]
+    local_de = dict(zip(remotos, locales))
+    log_path = os.path.join(tempfile.gettempdir(), f"dh_fwd_sinclave_{locales[0]}.log")
     cmd = [exe, serial, "--app", perfil, "--type", "0",
-           "--port", f"{puerto_local}:{puerto_remoto}", "-y"]
+           "--port", f"{','.join(map(str, locales))}:{','.join(map(str, remotos))}", "-y"]
     flags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
     entorno = {k: v for k, v in os.environ.items() if k != "DH_FWD_PW"}
     log_f = open(log_path, "w", encoding="utf-8", errors="ignore")
@@ -15042,21 +15131,45 @@ def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0)
                             creationflags=flags, cwd=_carpeta_trabajo_dhfwd())
     try:
         limite = time.monotonic() + espera
+        escucha = False
         while time.monotonic() < limite:
             try:
                 with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
                     low = f.read().lower()
             except OSError:
                 low = ""
-            if "listening on" in low:
-                return ("SÍ: el equipo acepta el túnel P2P sin contraseña (con solo el número de "
-                        "serie se llega a sus puertos)")
-            if any(p in low for p in ("requires authentication", "403", "devpwd", "invalidsalt",
-                                      "invaliddigest", "unauthorized")):
+            if _pide_clave_dhfwd(low):
                 return "No: el equipo exige su contraseña para abrir el túnel P2P"
+            if "listening on" in low:
+                escucha = True
+                break
             if proc.poll() is not None:
                 break
             time.sleep(0.5)
+        if escucha:
+            # Hasta el final del plazo (y al menos _ESPERA_DATOS_TUNEL): por
+            # relay el primer pedido puede tardar o perderse.
+            limite = max(limite, time.monotonic() + _ESPERA_DATOS_TUNEL)
+            while time.monotonic() < limite and proc.poll() is None:
+                try:
+                    with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                        if _pide_clave_dhfwd(f.read().lower()):
+                            return "No: el equipo exige su contraseña para abrir el túnel P2P"
+                except OSError:
+                    pass
+                for protocolo, puerto in pruebas:
+                    if _contesta_por_tunel(local_de[puerto], protocolo):
+                        if protocolo == "http":
+                            return ("SÍ: el equipo acepta el túnel P2P sin contraseña (con solo "
+                                    "el número de serie se llega a sus puertos; contestó su web "
+                                    "por el túnel)")
+                        return ("SÍ: el equipo acepta el túnel P2P sin contraseña (con solo "
+                                "el número de serie se llega a sus puertos; contestó su RTSP "
+                                "por el túnel)")
+                time.sleep(1.0)
+            log.info("Túnel sin clave de %s abierto pero sin respuesta de su web ni de su RTSP: "
+                     "sin veredicto; log en %s", serial, log_path)
+            return None
         log.info("Prueba de túnel sin clave de %s sin veredicto; log en %s", serial, log_path)
         return None
     finally:
@@ -15093,7 +15206,8 @@ def _p2pwn_auditoria_ip(res, silencioso=False):
               "(p2pwn)...")
     # Puerto interno del equipo (el de la nube); el de la IP puede ser un NAT.
     puerto = (nube.get("puertos") or {}).get("privport") or 37777
-    res["p2p_sin_auth"] = _p2p_acepta_sin_clave(exe, serial, perfil, int(puerto))
+    res["p2p_sin_auth"] = _p2p_acepta_sin_clave(exe, serial, perfil, int(puerto),
+                                                puertos=nube.get("puertos") or None)
     if res["p2p_sin_auth"] and not silencioso:
         print(f"    {res['p2p_sin_auth']}")
 
@@ -17485,7 +17599,8 @@ def comprobar_seriales_nube(seriales):
             perfil = "smartpss" if r.get("nube") == "easy4ip" else "dmss"
             puerto = (r.get("puertos") or {}).get("privport") or 37777
             try:
-                return _p2p_acepta_sin_clave(exe, r["sn"], perfil, int(puerto))
+                return _p2p_acepta_sin_clave(exe, r["sn"], perfil, int(puerto),
+                                             puertos=r.get("puertos") or None)
             except Exception as ex:
                 log.info("Prueba p2pwn de %s: %s", r["sn"], ex)
                 return None

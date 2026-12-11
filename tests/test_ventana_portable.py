@@ -359,6 +359,26 @@ class Ventana(unittest.TestCase):
                     mock.patch.object(netsd, "_portable_instalado", return_value=instalado):
                 self.assertEqual(vp.VentanaPortable._se_puede_instalar(), visible)
 
+    def test_propone_la_red_de_los_equipos(self):
+        """Visto real 11/12/2026: equipos en otra red. Se propone y queda en «Red»,
+        sin revisarla sola (hace falta AUTORIZO otra vez)."""
+        import ipaddress
+        red = ipaddress.ip_network("192.168.50.0/24")
+        self.v.var_red.set(str(red))
+        with mock.patch.object(vp.messagebox, "askyesno", return_value=True) as pregunta, \
+                mock.patch.object(portable, "revisar_red") as revisar:
+            self.v._proponer_otra_red(red, ["192.168.1.21", "192.168.1.22"])
+        self.assertIn("192.168.1.0/24", pregunta.call_args[0][1])
+        self.assertEqual(self.v.var_red.get(), "192.168.1.0/24")
+        revisar.assert_not_called()
+        with mock.patch.object(vp.messagebox, "askyesno", return_value=False):
+            self.v.var_red.set(str(red))
+            self.v._proponer_otra_red(red, ["192.168.1.21"])
+        self.assertEqual(self.v.var_red.get(), str(red))
+        with mock.patch.object(vp.messagebox, "askyesno") as pregunta:
+            self.v._proponer_otra_red(red, [])
+        pregunta.assert_not_called()
+
     def test_instalar_pregunta_antes(self):
         with mock.patch.object(vp.messagebox, "askyesno", return_value=False), \
                 mock.patch.object(portable, "instalar") as instalar:

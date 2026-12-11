@@ -977,11 +977,13 @@ class VentanaPortable(tk.Tk):
         _ns().log.info("Portable (ventana): red %s autorizada por %s (%s) a las %s", red,
                        tecnico, cliente or "—", autorizacion["fecha"])
         web, nube = self.var_web.get(), self.var_nube.get()
+        fuera = []
 
         def tarea():
             filas = portable.revisar_red(red, autorizacion, buscar_web=web,
                                          comprobar_nube=nube,
-                                         sdk_manager=self.sdk if self.sdk_disponible else None)
+                                         sdk_manager=self.sdk if self.sdk_disponible else None,
+                                         fuera_de_red=fuera)
             ruta = portable.guardar_csv_red(filas, autorizacion) if filas else None
             return filas, ruta
 
@@ -992,7 +994,27 @@ class VentanaPortable(tk.Tk):
             self.lbl_pie.configure(text=(f"Listo: {len(filas)} equipo(s) en {red}. Guardado en "
                                          f"{ruta}") if filas else
                                    f"No apareció ningún equipo Dahua en {red}.")
+            self._proponer_otra_red(red, fuera)
         self._trabajar(f"Revisando la red {red}…", tarea, listo)
+
+    def _proponer_otra_red(self, red, fuera):
+        """Contestaron equipos con IP de otra red (visto real 11/12/2026: el PC en una red y
+        los equipos en otra del mismo cable): se propone esa red. No se revisa
+        sola: queda escrita en «Red» y hace falta otra vez AUTORIZO, porque la
+        autorización es por red."""
+        otras = portable.redes_sugeridas(fuera, red)
+        if not otras:
+            return
+        otra = otras[0]
+        if messagebox.askyesno(
+                "Equipos en otra red",
+                f"Contestaron {len(fuera)} equipo(s) Dahua con IP de otra red ({otra}), "
+                f"fuera de la que autorizaste ({red}). No se han revisado.\n\n"
+                f"¿Pongo {otra} en «Red» para revisarla? Hará falta escribir AUTORIZO otra "
+                f"vez, solo si el cliente también te da permiso para esa red.", parent=self):
+            self.var_red.set(str(otra))
+            self.lbl_pie.configure(text=f"Red cambiada a {otra}: escribe AUTORIZO y pulsa "
+                                        f"«Revisar la red».")
 
     def auditoria_completa(self, filas=None, reintento=None):
         """Uno o varios equipos (pedido 26/11/2026: elegir varios de la tabla con
