@@ -44,6 +44,31 @@ class Reintento(unittest.TestCase):
             self.assertEqual((r["rtsp"], len(rtsp)), (texto, 1))
             pausa.assert_not_called()
 
+    def test_telnet_sin_respuesta_se_repite_una_vez(self):
+        respuestas = {23: [None, "ABIERTO"]}
+        llamadas = []
+
+        def por_tunel(exe, serial, perfil, puerto, accion, espera=30.0, **kw):
+            llamadas.append(puerto)
+            return respuestas[23].pop(0) if puerto == 23 else PIDE
+        with mock.patch.object(netsd, "_por_tunel_sin_clave", side_effect=por_tunel), \
+                mock.patch.object(netsd.time, "sleep") as pausa:
+            r = netsd._servicios_sin_clave("dh-fwd.exe", SERIAL, "smartpss", 554)
+        self.assertEqual((r["telnet"], llamadas), ("ABIERTO", [554, 23, 23]))
+        pausa.assert_called_once_with(netsd._PAUSA_REINTENTO_P2P)
+
+    def test_telnet_cerrado_no_se_repite(self):
+        llamadas = []
+
+        def por_tunel(exe, serial, perfil, puerto, accion, espera=30.0, **kw):
+            llamadas.append(puerto)
+            return "cerrado" if puerto == 23 else PIDE
+        with mock.patch.object(netsd, "_por_tunel_sin_clave", side_effect=por_tunel), \
+                mock.patch.object(netsd.time, "sleep") as pausa:
+            r = netsd._servicios_sin_clave("dh-fwd.exe", SERIAL, "smartpss", 554)
+        self.assertEqual((r["telnet"], llamadas), ("cerrado", [554, 23]))
+        pausa.assert_not_called()
+
     def test_veredicto(self):
         self.assertTrue(netsd._rtsp_con_veredicto(VIDEO))
         self.assertTrue(netsd._rtsp_con_veredicto(PIDE))

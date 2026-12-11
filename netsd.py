@@ -15354,7 +15354,16 @@ def _servicios_sin_clave(exe, serial, perfil, puerto_rtsp=None):
             lambda pl: _verificar_rtsp_sin_auth("127.0.0.1", pl, timeout=10.0))
         if _rtsp_con_veredicto(rtsp):
             break
-    telnet = _por_tunel_sin_clave(exe, serial, perfil, 23, _telnet_responde)
+    telnet = None
+    for n in range(2):
+        # Igual con Telnet (visto real 11/12/2026: un equipo quedó «sin veredicto» en
+        # Telnet con el túnel abierto en directo).
+        if n:
+            log.info("Telnet de %s sin veredicto: se repite", serial)
+            time.sleep(_PAUSA_REINTENTO_P2P)
+        telnet = _por_tunel_sin_clave(exe, serial, perfil, 23, _telnet_responde)
+        if telnet in ("ABIERTO", "cerrado"):
+            break
     return {"rtsp": rtsp, "telnet": telnet}
 
 
