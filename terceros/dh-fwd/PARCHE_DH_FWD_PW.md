@@ -1,7 +1,7 @@
 # Parche a dh-fwd: contraseña por variable de entorno (`DH_FWD_PW`)
 
 El `bin/dh-fwd.exe` de este proyecto está compilado desde el código de
-`undervolter/dh-fwd` (v2.4.1) **con un parche** para que la contraseña del
+`undervolter/dh-fwd` (0.2.1) **con un parche** para que la contraseña del
 equipo no viaje en la línea de comandos del proceso.
 
 ## Por qué
@@ -15,6 +15,8 @@ canales (la variable todavía la puede leer un proceso del mismo usuario/admin,
 pero ya no se registra en auditoría ni telemetría).
 
 ## El parche (`core/cli.go`)
+
+> **Lo que se compila de verdad (11/12/2026)** es la versión mínima: solo `DH_FWD_PW`, leída si no se pasó `--password`, justo antes del bloque `if creds != ""`. Es lo único que usa el verificador (el usuario va en `--username`). `DH_FWD_CREDS` y `DH_FWD_USER`, descritas abajo, son una variante más completa que no está en el binario.
 
 Justo **antes** del bloque `if creds != "" { ... }` que parsea `--creds`, y
 dejando ese bloque intacto, se añade la lectura desde entorno:
