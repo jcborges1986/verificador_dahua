@@ -1721,6 +1721,10 @@ def menu_verificacion(preguntar=None):
     print(f"[i] Versión: {ns._version_programa()}")
     print(f"[i] Lista de CVE: {ns.fecha_base_cve() or 'no hay (opción 5)'}")
     print(f"[i] Los resultados se guardan en {ns._carpeta_reportes()}")
+    import idioma
+    print("[i] Informes: marco legal de España (ENS y leyes españolas). Para otro país, "
+          "opción 6 (Español o English genérico)." if idioma.es_espana() else
+          "[i] Informes genéricos, sin normativa española (opción 6 para cambiarlo).")
     if ns._configurar_log():
         ns.log.info("=== Portable de verificación (versión %s) ===", ns._version_programa())
     sdk_manager = ns.DahuaNetSDKManager()
@@ -1743,6 +1747,7 @@ def menu_verificacion(preguntar=None):
             if netclient:
                 print("4. Auditoría completa con usuario y contraseña (serie, IP o Excel)")
             print("5. Actualizar la lista de vulnerabilidades (CVE)")
+            print("6. Idioma y país / Language and country")
             print("0. Salir")
             opcion = preguntar("\nSelecciona una opción: ").strip()
             try:
@@ -1758,6 +1763,8 @@ def menu_verificacion(preguntar=None):
                     ns.opcion_reporte_rapido(sdk_manager, True)
                 elif opcion == "5":
                     _actualizar_cve()
+                elif opcion == "6":
+                    idioma.opcion_consola()
                 else:
                     print("[-] Opción no válida.")
             except KeyboardInterrupt:

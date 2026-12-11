@@ -175,6 +175,25 @@ def _modo_portable(carpeta=None):
     return _info_portable(carpeta).get("modo") == "verificacion"
 
 
+def _preguntar_marco_legal(consola=False):
+    """La primera vez que se abre (en la carpeta de datos del portable): los informes
+    están pensados para el marco legal de España; si se trabaja en otro país, se elige
+    Español genérico o English generic (pedido 11/12/2026). Después, con 🌐."""
+    import idioma
+    try:
+        if not idioma.falta_elegir_marco():
+            return
+        if consola:
+            idioma.preguntar_marco_consola()
+        else:
+            idioma.preguntar_marco_tk()
+        log.info("Marco legal elegido al abrir: idioma %s, país %s", idioma.idioma(),
+                 idioma.pais())
+    except Exception:
+        log.warning("No se pudo preguntar el marco legal; sigue con %s/%s",
+                    idioma.idioma(), idioma.pais(), exc_info=True)
+
+
 def arrancar_verificador(args):
     """Lo que hace el portable al abrirse (verificador.py, o el Auditor con
     portable.json / --verificador): doble clic, su ventana (ventana_portable.py);
@@ -186,6 +205,7 @@ def arrancar_verificador(args):
         return portable.desinstalar_con_aviso()
     if _modo_portable():
         _datos_solo_en_portable()
+    _preguntar_marco_legal(consola="--consola" in args)
     claves_informes = _abrir_sesion_informes()
     try:
         if "--consola" in args:

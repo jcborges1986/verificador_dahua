@@ -2996,5 +2996,8 @@
 "¿Pongo": "Put",
 "en «Red» para revisarla? Hará falta escribir AUTORIZO otra vez, solo si el cliente también te da permiso para esa red.": "in «Network» to check it? You will need to type AUTHORIZE again, only if the client also gives you permission for that network.",
 "Red cambiada a": "Network changed to",
-": escribe AUTORIZO y pulsa «Revisar la red».": ": type AUTHORIZE and press «Scan the network»."
+": escribe AUTORIZO y pulsa «Revisar la red».": ": type AUTHORIZE and press «Scan the network».",
+"[i] Informes: marco legal de España (ENS y leyes españolas). Para otro país, opción 6 (Español o English genérico).": "[i] Reports: Spanish legal framework (ENS and Spanish law). For another country, option 6 (Spanish or English generic).",
+"[i] Informes genéricos, sin normativa española (opción 6 para cambiarlo).": "[i] Generic reports, without Spanish law (option 6 to change it).",
+"6. Idioma y país / Language and country": "6. Idioma y país / Language and country"
 }

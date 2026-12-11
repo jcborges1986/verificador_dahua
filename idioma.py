@@ -763,3 +763,87 @@ def instalar_informes():
         wbmod.Workbook.save = _save_x
     except Exception:
         pass
+
+
+# --- marco legal al abrir (pedido 11/12/2026) ---------------------------------------
+# La primera vez que se abre el portable (en su carpeta de datos) se avisa de que los
+# informes están pensados para el marco legal de España y se deja elegir: España
+# (español), Español genérico o English generic. Bilingüe a propósito: sale antes de
+# elegir idioma. Luego se cambia con 🌐 (ventana) o el selector de la consola.
+
+MARCOS = (("es", "ES"), ("es", "GEN"), ("en", "GEN"))
+TEXTOS_MARCOS = ("España (español): ENS y leyes españolas",
+                 "Español – genérico (otro país)",
+                 "English – generic (other country)")
+AVISO_MARCO = ("Los informes están pensados para el marco legal de España (ENS, RGPD y "
+               "LOPDGDD, AEPD). Si trabajas en otro país, elige un informe genérico, sin "
+               "normativa española.\n\n"
+               "Reports are designed for the Spanish legal framework. If you work in another "
+               "country, choose a generic report, without Spanish law.")
+
+
+def falta_elegir_marco():
+    """¿Hay que preguntar el marco legal al abrir? Solo la primera vez (la elección
+    queda en config.json), no en los tests ni si el país viene por DAHUA_PAIS."""
+    if _en_tests() or os.environ.get("DAHUA_PAIS"):
+        return False
+    return not _leer_config().get("marco_elegido")
+
+
+def elegir_marco(indice):
+    """Guarda la opción 'indice' de MARCOS (0 = España) y la aplica desde ya: en
+    inglés se instala la traducción antes de abrir la ventana o el menú."""
+    idioma_nuevo, pais_nuevo = MARCOS[indice]
+    _cargar()
+    guardar(idioma_nuevo, pais_nuevo)
+    cfg = _leer_config()
+    cfg["marco_elegido"] = True
+    try:
+        os.makedirs(os.path.dirname(_ruta_config()), exist_ok=True)
+        with open(_ruta_config(), "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+    instalar_todo()
+    return idioma_nuevo, pais_nuevo
+
+
+def preguntar_marco_consola(preguntar=input):
+    """El aviso en la consola. Enter = España."""
+    print("\n" + AVISO_MARCO)
+    for n, texto in enumerate(TEXTOS_MARCOS, 1):
+        print(f"  {n}. {texto}")
+    r = preguntar("[1]: ").strip()
+    indice = int(r) - 1 if r in ("1", "2", "3") else 0
+    return elegir_marco(indice)
+
+
+def preguntar_marco_tk():
+    """El aviso en un cuadro propio, antes de la ventana principal (así, si se elige
+    inglés, la ventana ya sale traducida). Cerrar el cuadro = España."""
+    import tkinter as tk
+    raiz = tk.Tk()
+    raiz.title("Marco legal / Legal framework")
+    raiz.resizable(False, False)
+    eleccion = {"i": 0}
+    cuerpo = tk.Frame(raiz, padx=20, pady=16)
+    cuerpo.pack()
+    tk.Label(cuerpo, text=AVISO_MARCO, justify="left", wraplength=440).pack(anchor="w")
+
+    def _elegir(i):
+        eleccion["i"] = i
+        raiz.destroy()
+    for i, texto in enumerate(TEXTOS_MARCOS):
+        tk.Button(cuerpo, text=texto, width=44,
+                  command=lambda i=i: _elegir(i)).pack(fill="x", pady=(12 if i == 0 else 4, 0))
+    tk.Label(cuerpo, fg="#666", text="Se puede cambiar luego con 🌐 Idioma / Language.\n"
+                                     "You can change it later with 🌐 Idioma / Language.",
+             justify="left").pack(anchor="w", pady=(12, 0))
+    raiz.protocol("WM_DELETE_WINDOW", lambda: _elegir(0))
+    try:
+        raiz.attributes("-topmost", True)
+        raiz.after(300, lambda: raiz.attributes("-topmost", False))
+    except tk.TclError:
+        pass
+    raiz.mainloop()
+    return elegir_marco(eleccion["i"])
