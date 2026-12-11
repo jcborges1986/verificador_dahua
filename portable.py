@@ -978,6 +978,8 @@ def sumar_datos_web(fila, r):
     """Lo que la web del equipo dio sin contraseña por el túnel P2P (modelo, firmware,
     IP interna, MAC, hora; ver netsd._datos_web_sin_clave) pasa a la fila, sin pisar lo
     que ya se sabía (p. ej. por el broadcast). Con firmware, se calculan sus CVE."""
+    if r.get("ip_publica"):
+        fila["ip_publica_p2p"] = r["ip_publica"]
     web = r.get("datos_web") or {}
     if not web:
         return fila

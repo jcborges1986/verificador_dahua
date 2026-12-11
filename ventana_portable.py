@@ -100,7 +100,8 @@ def _si_no(valor, si, no=("no", "cerrado", "no vulnerable")):
 
 def valores_fila(fila):
     """Los textos de una fila de la tabla (mismo orden que COLUMNAS)."""
-    return ("●", fila.get("ip") or fila.get("host") or "—", fila.get("serial") or "—", fila.get("modelo") or "—",
+    return ("●", fila.get("ip") or fila.get("host") or fila.get("ip_publica_p2p") or "—",
+            fila.get("serial") or "—", fila.get("modelo") or "—",
             fila.get("firmware") or "—", texto_cve(fila),
             _si_no(fila.get("p2pwn"), ("VULNERABLE",)),
             _si_no(fila.get("rtsp_sin_clave"), ("SÍ",)),
@@ -132,6 +133,9 @@ def texto_detalle(fila):
         lineas.append(("✔ Nada que avisar con lo que se ve sin contraseña.", "verde"))
     if fila.get("origen") == "ip" and fila.get("puertos"):
         lineas.append(("Puertos: " + fila["puertos"], "gris"))
+    if fila.get("ip_publica_p2p") and fila.get("origen") != "ip":
+        lineas.append((f"IP pública (vista por el P2P): {fila['ip_publica_p2p']}. Para ver qué "
+                       f"puertos tiene abiertos a Internet: «🌐 Revisar esta IP».", "gris"))
     cves = (fila.get("cve_afectado") or []) + (fila.get("cve_posible") or [])
     if cves:
         lineas.append(("Vulnerabilidades:", "negrita"))
@@ -151,6 +155,13 @@ def texto_detalle(fila):
         lineas.append(("Sin contraseña no se ven los usuarios de fábrica ni las contraseñas "
                        "débiles: «Auditoría completa con contraseña».", "gris"))
     return lineas
+
+
+def ip_para_revisar(fila):
+    """La IP pública vista por el P2P de una fila que no es ya «Por IP», o None."""
+    if fila and fila.get("ip_publica_p2p") and fila.get("origen") != "ip":
+        return fila["ip_publica_p2p"]
+    return None
 
 
 def objetivo_de_fila(fila):
@@ -524,6 +535,9 @@ class VentanaPortable(tk.Tk):
             botones, "🔐 Auditoría completa de este equipo",
             lambda: self.auditoria_completa(self._filas_elegidas()))
         self.btn_completa_fila.pack(side="left")
+        self.btn_revisar_ip = self._boton(botones, "🌐 Revisar esta IP", self.revisar_ip_de_fila)
+        self.btn_revisar_ip.pack(side="left", padx=(6, 0))
+        self.btn_revisar_ip.configure(state="disabled")
         self._boton(botones, "📋 Copiar", self.copiar_detalle).pack(side="left", padx=6)
         self._boton(botones, "📄 Abrir el CSV", self.abrir_csv).pack(side="left")
 
@@ -612,8 +626,25 @@ class VentanaPortable(tk.Tk):
             text=f"🔐 Auditoría completa de los {n} elegidos" if n > 1
             else "🔐 Auditoría completa de este equipo")
         fila = self._fila_elegida()
+        self.btn_revisar_ip.configure(state="normal" if ip_para_revisar(fila) else "disabled")
         if fila:
             self._escribir_detalle(texto_detalle(fila))
+
+    def revisar_ip_de_fila(self):
+        """«🌐 Revisar esta IP» (pedido 11/12/2026): la IP pública que se vio por el P2P
+        pasa a «Por IP». No se revisa sola: esa IP puede tener otros aparatos del cliente
+        detrás, así que hay que volver a escribir AUTORIZO para ella."""
+        ip = ip_para_revisar(self._fila_elegida())
+        if not ip:
+            return
+        self.var_modo.set("ip")
+        self._cambio_modo()
+        self.txt_ips.delete("1.0", "end")
+        self.txt_ips.insert("1.0", ip)
+        self.var_autorizo.set("")
+        messagebox.showinfo("Revisar esta IP", f"{ip} queda en «Por IP». Si el permiso del "
+                            "cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.",
+                            parent=self)
 
     def filtrar(self, clave):
         """Clic en un recuadro del resumen: deja en la tabla solo los de ese nivel.

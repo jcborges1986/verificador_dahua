@@ -123,7 +123,7 @@ class EnLaComprobacion(unittest.TestCase):
                 "puertos": {"httpport": 8081, "rtspport": 554, "privport": 37777}}
         puertos_pedidos = []
 
-        def por_tunel(exe, serial, perfil, puerto, accion, espera=30.0):
+        def por_tunel(exe, serial, perfil, puerto, accion, espera=30.0, **kw):
             puertos_pedidos.append(puerto)
             return {"modelo": "IPC-X", "firmware": "1.0"}
         with mock.patch.object(netsd, "estado_nube_p2p", return_value=dict(nube)), \

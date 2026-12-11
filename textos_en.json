@@ -3016,5 +3016,12 @@
 "su identidad": "its identity",
 "vulnerable(s): miro si dan el video sin contraseña, si tienen Telnet abierto y qué entrega su web sin contraseña...": "vulnerable: checking whether they give video without a password, have Telnet open and what their web interface gives out without a password...",
 "no se pudo fechar el firmware": "the firmware could not be dated",
-"su ficha no dice hasta qué versión afecta": "its record does not say up to which version it applies"
+"su ficha no dice hasta qué versión afecta": "its record does not say up to which version it applies",
+". Para ver qué puertos tiene abiertos ahí, revisar esa IP «Por IP» (con permiso para esa IP).": ". To see which ports it has open there, check that IP «By IP» (with permission for that IP).",
+": se conecta a Internet desde la IP pública": ": connects to the Internet from the public IP",
+"IP pública (vista por el P2P):": "Public IP (seen through P2P):",
+". Para ver qué puertos tiene abiertos a Internet: «🌐 Revisar esta IP».": ". To see which ports it has open to the Internet: «🌐 Check this IP».",
+"🌐 Revisar esta IP": "🌐 Check this IP",
+"Revisar esta IP": "Check this IP",
+"queda en «Por IP». Si el permiso del cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.": "is now in «By IP». If the client's permission covers that IP, type AUTORIZO and press the blue button."
 }

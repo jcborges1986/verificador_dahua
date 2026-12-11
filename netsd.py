@@ -15254,21 +15254,35 @@ def _p2pwn_auditoria_ip(res, silencioso=False):
         print(f"    {res['p2p_sin_auth']}")
 
 
-def _por_tunel_sin_clave(exe, serial, perfil, puerto_remoto, accion, espera=30.0):
+def _por_tunel_sin_clave(exe, serial, perfil, puerto_remoto, accion, espera=30.0,
+                        ip_publica=None):
     """Abre un túnel P2P sin contraseña a 'puerto_remoto' y, en cuanto escucha,
     llama a accion(puerto_local); devuelve lo que devuelva (None si el túnel no
-    abre). Solo para equipos que ya dieron VULNERABLE a p2pwn."""
+    abre). Solo para equipos que ya dieron VULNERABLE a p2pwn.
+    ip_publica: un dict en el que dejar {"ip", "confirmada"} con la IP pública del
+    equipo (pedido 11/12/2026). dh-fwd -d la escribe en el dh-fwd.log de su carpeta
+    de trabajo; aquí una propia por túnel, para no mezclar equipos revisados a la vez."""
+    import shutil
     import tempfile
     puerto_local = _puerto_libre_local()
     log_path = os.path.join(tempfile.gettempdir(), f"dh_fwd_extra_{puerto_local}.log")
     cmd = [exe, serial, "--app", perfil, "--type", "0",
            "--port", f"{puerto_local}:{puerto_remoto}", "-y"]
+    trabajo = _carpeta_trabajo_dhfwd()
+    propia = None
+    if ip_publica is not None:
+        cmd.append("-d")
+        try:
+            propia = tempfile.mkdtemp(prefix="dh_ip_", dir=trabajo or None)
+            trabajo = propia
+        except OSError:
+            propia = None
     flags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
     entorno = {k: v for k, v in os.environ.items() if k != "DH_FWD_PW"}
     log_f = open(log_path, "w", encoding="utf-8", errors="ignore")
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_f,
                             stderr=subprocess.STDOUT, env=entorno,
-                            creationflags=flags, cwd=_carpeta_trabajo_dhfwd())
+                            creationflags=flags, cwd=trabajo)
     try:
         limite = time.monotonic() + espera
         while time.monotonic() < limite and proc.poll() is None:
@@ -15288,6 +15302,16 @@ def _por_tunel_sin_clave(exe, serial, perfil, puerto_remoto, accion, espera=30.0
             log_f.close()
         except Exception:
             pass
+        if propia:
+            try:
+                with open(os.path.join(propia, "dh-fwd.log"), "r", encoding="utf-8",
+                          errors="ignore") as f:
+                    ip, confirmada = _ip_de_log_dhfwd(f.read())
+                if ip:
+                    ip_publica.update(ip=ip, confirmada=confirmada)
+            except OSError:
+                pass
+            shutil.rmtree(propia, ignore_errors=True)
 
 
 def _telnet_responde(puerto_local, espera=10.0):
@@ -17813,12 +17837,14 @@ def comprobar_seriales_nube(seriales):
                 except Exception as ex:
                     log.info("Servicios sin clave de %s: %s", r["sn"], ex)
                     extra = {}
+                ip = {}
                 try:
                     extra["web"] = _por_tunel_sin_clave(
                         exe, r["sn"], perfil, (r.get("puertos") or {}).get("httpport") or 80,
-                        _datos_web_sin_clave) or {}
+                        _datos_web_sin_clave, ip_publica=ip) or {}
                 except Exception as ex:
                     log.info("Datos web sin clave de %s: %s", r["sn"], ex)
+                extra["ip_publica"] = ip.get("ip")
                 return extra
             with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(abiertos))) as hilos:
                 for r, extra in zip(abiertos, hilos.map(_extra, abiertos)):
@@ -17827,6 +17853,8 @@ def comprobar_seriales_nube(seriales):
                                            else "no" if "401" in rtsp else "sin veredicto")
                     r["telnet"] = {"ABIERTO": "ABIERTO", "cerrado": "cerrado"}.get(
                         telnet, "sin veredicto")
+                    if extra.get("ip_publica"):
+                        r["ip_publica"] = extra["ip_publica"]
                     web = extra.get("web") or {}
                     if web:
                         r["datos_web"] = web
@@ -17870,6 +17898,8 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
             if r.get("modelo") or r.get("firmware"):
                 extra.append(" ".join(x for x in (r.get("modelo"), r.get("firmware") and
                                                   f"firmware {r['firmware']}") if x))
+            if r.get("ip_publica"):
+                extra.append(f"IP pública {r['ip_publica']}")
             linea += "  " + "; ".join(extra)
         else:
             linea += "  " + r["detalle"]
@@ -17900,6 +17930,10 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                 print(f"[!] {r['sn']}: CVE por su modelo y firmware: {_texto_cves(cves)}")
         if abs(web.get("desfase_hora") or 0) > _DESFASE_HORA_AVISO:
             print(f"[!] {r['sn']}: {_texto_desfase(web['desfase_hora'])}")
+        if r.get("ip_publica"):
+            print(f"[i] {r['sn']}: se conecta a Internet desde la IP pública {r['ip_publica']}. "
+                  f"Para ver qué puertos tiene abiertos ahí, revisar esa IP «Por IP» "
+                  f"(con permiso para esa IP).")
     if any(r.get("p2pwn") == "sin veredicto" for r in resultados):
         print("    'sin veredicto': el túnel no respondió a tiempo (enlace inestable); repite.")
     if guardar is None:
@@ -17912,7 +17946,8 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
             w = csv.writer(f, delimiter=";")
             w.writerow(["numero_serie", "estado", "nube", "detalle", "version_p2p", "p2pwn",
                         "video_sin_clave", "telnet", "modelo", "firmware",
-                        "info_sin_clave", "ip_interna", "mac", "desfase_hora_s", "consultado"]
+                        "info_sin_clave", "ip_interna", "mac", "desfase_hora_s", "ip_publica",
+                        "consultado"]
                        + (["autorizado_por", "cliente", "fecha_autorizacion"]
                           if autorizacion else []))
             hora = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
@@ -17925,7 +17960,8 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                      "SÍ" if (r.get("datos_web") or {}).get("info_sin_clave") else "",
                      (r.get("datos_web") or {}).get("ip_interna", ""),
                      (r.get("datos_web") or {}).get("mac", ""),
-                     (r.get("datos_web") or {}).get("desfase_hora", ""), hora]
+                     (r.get("datos_web") or {}).get("desfase_hora", ""),
+                     r.get("ip_publica", ""), hora]
                     + ([autorizacion.get("tecnico") or "", autorizacion.get("cliente") or "",
                         autorizacion.get("fecha", "")] if autorizacion else []))])
         print(f"[OK] Guardado: {ruta}")
