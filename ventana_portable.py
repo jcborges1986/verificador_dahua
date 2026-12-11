@@ -924,6 +924,10 @@ class VentanaPortable(tk.Tk):
             messagebox.showwarning("Autorización", portable.AVISO_SERIALES + "\n\nSi lo tienes, "
                                    "escribe AUTORIZO (en mayúsculas).", parent=self)
             return
+        aviso = portable.aviso_pruebas_seguidas(series)
+        if aviso and not messagebox.askyesno("Pruebas seguidas", aviso + "\n\n¿Probar "
+                                             "igualmente?", parent=self, default="no"):
+            return
 
         def tarea():
             res = portable.comprobar_seriales_autorizados(series, autorizacion)

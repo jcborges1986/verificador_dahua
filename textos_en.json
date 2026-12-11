@@ -3023,5 +3023,16 @@
 ". Para ver qué puertos tiene abiertos a Internet: «🌐 Revisar esta IP».": ". To see which ports it has open to the Internet: «🌐 Check this IP».",
 "🌐 Revisar esta IP": "🌐 Check this IP",
 "Revisar esta IP": "Check this IP",
-"queda en «Por IP». Si el permiso del cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.": "is now in «By IP». If the client's permission covers that IP, type AUTORIZO and press the blue button."
+"queda en «Por IP». Si el permiso del cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.": "is now in «By IP». If the client's permission covers that IP, type AUTORIZO and press the blue button.",
+". Con pruebas seguidas los equipos pueden contestar «exige contraseña» un rato aunque sean vulnerables, y el resultado no sería fiable. Mejor esperar unos minutos.": ". With back-to-back tests, devices may answer \"requires password\" for a while even when they are vulnerable, so the result would not be reliable. Better to wait a few minutes.",
+": ya probado(s) en los últimos": ": already tested in the last",
+"Ahora contesta «exige contraseña», pero el": "It now answers \"requires password\", but on",
+"Ya probado(s) en los últimos": "Already tested in the last",
+"abrió el P2P sin contraseña con datos (VULNERABLE)": "it opened the P2P without a password, with data (VULNERABLE)",
+"abrió el P2P sin contraseña con datos: se mantiene VULNERABLE. Puede ser un bloqueo por pruebas seguidas (o que lo hayan arreglado): repetir más tarde": "it opened the P2P without a password, with data: it stays VULNERABLE. It may be a block caused by back-to-back tests (or it may have been fixed): repeat later",
+"equipo(s) abren el túnel P2P sin contraseña (el fallo que aprovecha p2pwn) y, si lo abren, por ese mismo túnel si dan el video sin contraseña, si tienen Telnet y qué entrega su web (hasta 1-2 min)...": "device(s) open the P2P tunnel without a password (the flaw p2pwn exploits) and, if they do, through that same tunnel whether they give video without a password, have Telnet and what their web gives away (up to 1-2 min)...",
+"min. Con pruebas seguidas los equipos pueden contestar «exige contraseña» un rato aunque sean vulnerables: un «no vulnerable» ahora no es seguro.": "min. With back-to-back tests, devices may answer \"requires password\" for a while even when they are vulnerable: a \"not vulnerable\" now is not certain.",
+"min: con pruebas seguidas un equipo vulnerable puede contestar «exige contraseña» un rato. Para estar seguro, repetir más tarde": "min: with back-to-back tests a vulnerable device may answer \"requires password\" for a while. To be sure, repeat later",
+"¿Probar igualmente (s/n, por defecto n)?": "Test anyway (y/n, default n)?",
+"¿Probar igualmente?": "Test anyway?"
 }

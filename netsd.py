@@ -15121,7 +15121,7 @@ _PAUSA_REINTENTO_P2P = 5.0   # tras cerrar un túnel el equipo queda ocupado uno
 
 
 def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
-                          puertos=None, intentos=2):
+                          puertos=None, intentos=2, extra=None):
     """Como _p2p_acepta_sin_clave_una_vez, pero si queda sin veredicto (None) se
     repite sola hasta 'intentos' veces en total (pedido 11/12/2026: visto real
     ese día, dh-fwd se quedó parado al arrancar y la misma cámara dio VULNERABLE
@@ -15133,14 +15133,17 @@ def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
             log.info("Prueba de túnel sin clave de %s sin veredicto: se repite (%d de %d)",
                      serial, n + 1, intentos)
             time.sleep(_PAUSA_REINTENTO_P2P)
-        r = _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto, espera, puertos)
+        if extra is not None:
+            extra.clear()
+        r = _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto, espera, puertos,
+                                          extra=extra)
         if r is not None:
             return r
     return None
 
 
 def _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
-                                  puertos=None):
+                                  puertos=None, extra=None):
     """¿El equipo deja abrir el túnel P2P sin su contraseña? En firmwares
     viejos, con solo el número de serie cualquiera llega a sus puertos por la
     nube de Dahua (lo que aprovecha p2pwn); los nuevos contestan "p2p-channel
@@ -15153,24 +15156,44 @@ def _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto=37777, espe
     la página de inicio de su web y las opciones de su RTSP (sin contraseña,
     sin cambiar nada): si alguno contesta, pasan datos sin contraseña. Si no
     contesta ninguno, None (sin veredicto). 'puertos': los de la nube
-    (_puertos_web_nube); si falta, se consultan."""
+    (_puertos_web_nube); si falta, se consultan.
+
+    extra: un dict para hacer, por ESTE MISMO túnel y solo si da VULNERABLE, el
+    resto de pruebas sin contraseña (video, Telnet, lo que da su web) y sacar su
+    IP pública ({"rtsp", "telnet", "web", "ip_publica"}). Pedido 11/12/2026: antes
+    eran 4-6 túneles por equipo y, con pruebas seguidas, los equipos vulnerables
+    acababan contestando 403 (los cuatro en el mismo segundo, visto real)."""
+    import shutil
     import tempfile
     if puertos is None:
         puertos = _puertos_web_nube(serial)
     pruebas = [("http", int(puertos.get("httpport") or 80)),
                ("rtsp", int(puertos.get("rtspport") or 554))]
     remotos = [int(puerto_remoto)] + [p for _n, p in pruebas if p != int(puerto_remoto)]
+    if extra is not None and 23 not in remotos:
+        remotos.append(23)
     locales = [_puerto_libre_local() for _ in remotos]
     local_de = dict(zip(remotos, locales))
     log_path = os.path.join(tempfile.gettempdir(), f"dh_fwd_sinclave_{locales[0]}.log")
     cmd = [exe, serial, "--app", perfil, "--type", "0",
            "--port", f"{','.join(map(str, locales))}:{','.join(map(str, remotos))}", "-y"]
+    trabajo = _carpeta_trabajo_dhfwd()
+    propia = None
+    if extra is not None:
+        # dh-fwd -d escribe la IP del equipo en el dh-fwd.log de su carpeta de trabajo:
+        # una propia por túnel, para no mezclar equipos revisados a la vez.
+        cmd.append("-d")
+        try:
+            propia = tempfile.mkdtemp(prefix="dh_ip_", dir=trabajo or None)
+            trabajo = propia
+        except OSError:
+            propia = None
     flags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
     entorno = {k: v for k, v in os.environ.items() if k != "DH_FWD_PW"}
     log_f = open(log_path, "w", encoding="utf-8", errors="ignore")
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_f,
                             stderr=subprocess.STDOUT, env=entorno,
-                            creationflags=flags, cwd=_carpeta_trabajo_dhfwd())
+                            creationflags=flags, cwd=trabajo)
     try:
         limite = time.monotonic() + espera
         escucha = False
@@ -15201,6 +15224,8 @@ def _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto=37777, espe
                     pass
                 for protocolo, puerto in pruebas:
                     if _contesta_por_tunel(local_de[puerto], protocolo):
+                        if extra is not None:
+                            _pruebas_en_el_tunel(serial, local_de, puertos, extra)
                         if protocolo == "http":
                             return ("SÍ: el equipo acepta el túnel P2P sin contraseña (con solo "
                                     "el número de serie se llega a sus puertos; contestó su web "
@@ -15220,6 +15245,46 @@ def _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto=37777, espe
             log_f.close()
         except Exception:
             pass
+        if propia:
+            try:
+                with open(os.path.join(propia, "dh-fwd.log"), "r", encoding="utf-8",
+                          errors="ignore") as f:
+                    ip, _confirmada = _ip_de_log_dhfwd(f.read())
+                if ip:
+                    extra["ip_publica"] = ip
+            except OSError:
+                pass
+            shutil.rmtree(propia, ignore_errors=True)
+
+
+_PAUSA_REPETIR_EN_TUNEL = 2.0
+
+
+def _pruebas_en_el_tunel(serial, local_de, puertos, extra):
+    """Con el túnel sin contraseña ya abierto y con datos: video (DESCRIBE anónimo),
+    Telnet (solo leer) y lo que da su web, cada uno repetido una vez si no contesta.
+    Nada de esto prueba contraseñas ni cambia nada."""
+    rtsp = local_de.get(int(puertos.get("rtspport") or 554))
+    http = local_de.get(int(puertos.get("httpport") or 80))
+    telnet = local_de.get(23)
+    for n in range(2 if rtsp else 0):
+        if n:
+            time.sleep(_PAUSA_REPETIR_EN_TUNEL)
+        extra["rtsp"] = _verificar_rtsp_sin_auth("127.0.0.1", rtsp, timeout=10.0)
+        if _rtsp_con_veredicto(extra["rtsp"]):
+            break
+    for n in range(2 if telnet else 0):
+        if n:
+            time.sleep(_PAUSA_REPETIR_EN_TUNEL)
+        extra["telnet"] = _telnet_responde(telnet)
+        if extra["telnet"] in ("ABIERTO", "cerrado"):
+            break
+    if http:
+        try:
+            extra["web"] = _datos_web_sin_clave(http)
+        except Exception as ex:
+            log.info("Datos web sin clave de %s: %s", serial, ex)
+            extra["web"] = {}
 
 
 def _p2pwn_auditoria_ip(res, silencioso=False):
@@ -17831,64 +17896,164 @@ def comprobar_seriales_nube(seriales):
     vivos = [r for r in resultados if r["estado"] == "en_linea"]
     exe = exe or (_ruta_dhfwd() if vivos else None)
     if vivos and exe:
+        seguidas = pruebas_p2p_recientes([r["sn"] for r in vivos])
+        varias = {s: n for s, n in seguidas.items() if n >= 2}
+        if varias:
+            print(f"[!] {', '.join(f'{s} ({n})' for s, n in varias.items())}: ya probado(s) "
+                  f"en los últimos {_MINUTOS_PRUEBAS_SEGUIDAS} min. Con pruebas seguidas los "
+                  f"equipos pueden contestar «exige contraseña» un rato aunque sean "
+                  f"vulnerables: un «no vulnerable» ahora no es seguro.")
         print(f"[i] Compruebo si {len(vivos)} equipo(s) abren el túnel P2P sin contraseña "
-              f"(el fallo que aprovecha p2pwn; hasta 30 s, y otros 30 si no contesta)...")
+              f"(el fallo que aprovecha p2pwn) y, si lo abren, por ese mismo túnel si dan el "
+              f"video sin contraseña, si tienen Telnet y qué entrega su web (hasta 1-2 min)...")
 
         def _p2pwn(r):
+            # Un solo túnel por equipo (pedido 11/12/2026): ver _p2p_acepta_sin_clave_una_vez.
             perfil = "smartpss" if r.get("nube") == "easy4ip" else "dmss"
             puerto = (r.get("puertos") or {}).get("privport") or 37777
+            extra = {}
             try:
-                return _p2p_acepta_sin_clave(exe, r["sn"], perfil, int(puerto),
-                                             puertos=r.get("puertos") or None)
+                v = _p2p_acepta_sin_clave(exe, r["sn"], perfil, int(puerto),
+                                          puertos=r.get("puertos") or None, extra=extra)
             except Exception as ex:
                 log.info("Prueba p2pwn de %s: %s", r["sn"], ex)
-                return None
+                v = None
+            return v, extra
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(vivos))) as hilos:
             veredictos = list(hilos.map(_p2pwn, vivos))
-        for r, v in zip(vivos, veredictos):
+        for r, (v, extra) in zip(vivos, veredictos):
             r["p2pwn"] = ("VULNERABLE" if str(v or "").startswith("SÍ")
                           else "no vulnerable" if v else "sin veredicto")
-        # A los vulnerables, por ese mismo túnel: video sin contraseña y Telnet.
-        abiertos = [r for r in vivos if r["p2pwn"] == "VULNERABLE"]
-        if abiertos:
-            print(f"[i] {len(abiertos)} vulnerable(s): miro si dan el video sin contraseña, "
-                  f"si tienen Telnet abierto y qué entrega su web sin contraseña...")
-
-            def _extra(r):
-                perfil = "smartpss" if r.get("nube") == "easy4ip" else "dmss"
-                try:
-                    extra = _servicios_sin_clave(exe, r["sn"], perfil,
-                                                 (r.get("puertos") or {}).get("rtspport"))
-                except Exception as ex:
-                    log.info("Servicios sin clave de %s: %s", r["sn"], ex)
-                    extra = {}
-                ip = {}
-                try:
-                    extra["web"] = _por_tunel_sin_clave(
-                        exe, r["sn"], perfil, (r.get("puertos") or {}).get("httpport") or 80,
-                        _datos_web_sin_clave, ip_publica=ip) or {}
-                except Exception as ex:
-                    log.info("Datos web sin clave de %s: %s", r["sn"], ex)
-                extra["ip_publica"] = ip.get("ip")
-                return extra
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(abiertos))) as hilos:
-                for r, extra in zip(abiertos, hilos.map(_extra, abiertos)):
-                    rtsp, telnet = extra.get("rtsp") or "", extra.get("telnet")
-                    r["rtsp_sin_clave"] = ("sin veredicto" if not _rtsp_con_veredicto(rtsp)
-                                           else "SÍ" if "SIN PEDIR CREDENCIALES" in rtsp
-                                           else "no")
-                    r["telnet"] = {"ABIERTO": "ABIERTO", "cerrado": "cerrado"}.get(
-                        telnet, "sin veredicto")
-                    if extra.get("ip_publica"):
-                        r["ip_publica"] = extra["ip_publica"]
-                    web = extra.get("web") or {}
-                    if web:
-                        r["datos_web"] = web
-                        r["modelo"] = web.get("modelo") or ""
-                        r["firmware"] = web.get("firmware") or ""
+            if r["p2pwn"] != "VULNERABLE":
+                continue
+            rtsp, telnet = extra.get("rtsp") or "", extra.get("telnet")
+            r["rtsp_sin_clave"] = ("sin veredicto" if not _rtsp_con_veredicto(rtsp)
+                                   else "SÍ" if "SIN PEDIR CREDENCIALES" in rtsp
+                                   else "no")
+            r["telnet"] = {"ABIERTO": "ABIERTO", "cerrado": "cerrado"}.get(
+                telnet, "sin veredicto")
+            if extra.get("ip_publica"):
+                r["ip_publica"] = extra["ip_publica"]
+            web = extra.get("web") or {}
+            if web:
+                r["datos_web"] = web
+                r["modelo"] = web.get("modelo") or ""
+                r["firmware"] = web.get("firmware") or ""
+        _aplicar_historial_p2p(vivos, seguidas)
     elif vivos:
         print("[i] Sin bin\\dh-fwd.exe no se puede comprobar si son vulnerables a p2pwn.")
     return resultados
+
+
+# Historial de la prueba P2P sin contraseña, por número de serie (pedido 11/12/2026).
+# Visto real ese día: tras unas diez pruebas seguidas, cuatro equipos de dos redes
+# distintas contestaron 403 («exige contraseña») en el mismo segundo, dos de ellos
+# VULNERABLES con datos toda la tarde, y a los pocos segundos uno volvió a abrir sin
+# contraseña. Un VULNERABLE solo sale si pasan datos sin contraseña (es seguro); un
+# 403 suelto no prueba que esté arreglado.
+_HISTORIAL_P2P = "historial_p2p.json"
+_DIAS_RECORDAR_VULNERABLE = 7
+_MINUTOS_PRUEBAS_SEGUIDAS = 15
+_candado_historial_p2p = threading.Lock()
+
+
+def _ruta_historial_p2p():
+    """En el portable, junto a sus datos (viaja con el USB, como los informes, pero fuera
+    de reportes\\, que se cifra y vacía al cerrar); si no, en %LOCALAPPDATA%\\DahuaAuditor."""
+    if _modo_portable():
+        return os.path.join(_carpeta_datos_portable(), _HISTORIAL_P2P)
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "DahuaAuditor", _HISTORIAL_P2P)
+
+
+def _leer_historial_p2p():
+    try:
+        with open(_ruta_historial_p2p(), encoding="utf-8") as f:
+            datos = json.load(f)
+        return datos if isinstance(datos, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _guardar_historial_p2p(historial):
+    try:
+        ruta = _ruta_historial_p2p()
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as f:
+            json.dump(historial, f, ensure_ascii=False, indent=1)
+    except OSError:
+        log.debug("No se pudo guardar el historial P2P", exc_info=True)
+
+
+def pruebas_p2p_recientes(seriales, ahora=None, minutos=_MINUTOS_PRUEBAS_SEGUIDAS):
+    """{serial: n} con las pruebas P2P sin contraseña de los últimos 'minutos' (solo
+    los que tienen alguna)."""
+    ahora = time.time() if ahora is None else ahora
+    historial = _leer_historial_p2p()
+    salida = {}
+    for s in seriales:
+        s = str(s).upper()
+        n = sum(1 for t in (historial.get(s) or {}).get("pruebas") or []
+                if isinstance(t, (int, float)) and 0 <= ahora - t < minutos * 60)
+        if n:
+            salida[s] = n
+    return salida
+
+
+def _fecha_prueba_p2p(epoch):
+    return datetime.fromtimestamp(epoch).strftime("%d/%m a las %H:%M")
+
+
+def _aplicar_historial_p2p(resultados, seguidas=None, ahora=None):
+    """Apunta las pruebas P2P de 'resultados' y, con lo que ya se sabía:
+    - si un equipo dio VULNERABLE (con datos) hace menos de _DIAS_RECORDAR_VULNERABLE
+      días y ahora contesta «exige contraseña», sigue VULNERABLE con un aviso;
+    - si ahora no hay veredicto, se recuerda que lo fue;
+    - si sale «no vulnerable» tras varias pruebas seguidas, se avisa de que puede no
+      ser seguro.
+    El aviso queda en r['p2pwn_aviso']. 'seguidas': pruebas_p2p_recientes de antes."""
+    ahora = time.time() if ahora is None else ahora
+    seguidas = seguidas or {}
+    with _candado_historial_p2p:
+        historial = _leer_historial_p2p()
+        for r in resultados:
+            veredicto = r.get("p2pwn")
+            if not veredicto:
+                continue
+            s = str(r["sn"]).upper()
+            datos = historial.get(s) if isinstance(historial.get(s), dict) else {}
+            antes = datos.get("vulnerable")
+            if not isinstance(antes, (int, float)) or \
+                    ahora - antes > _DIAS_RECORDAR_VULNERABLE * 86400:
+                antes = None
+            if veredicto == "VULNERABLE":
+                datos["vulnerable"] = ahora
+            elif veredicto == "no vulnerable" and antes:
+                r["p2pwn"] = "VULNERABLE"
+                r["p2pwn_aviso"] = (
+                    f"Ahora contesta «exige contraseña», pero el {_fecha_prueba_p2p(antes)} abrió "
+                    f"el P2P sin contraseña con datos: se mantiene VULNERABLE. Puede ser un "
+                    f"bloqueo por pruebas seguidas (o que lo hayan arreglado): repetir más tarde")
+            elif veredicto == "sin veredicto" and antes:
+                r["p2pwn_aviso"] = (f"El {_fecha_prueba_p2p(antes)} abrió el P2P sin contraseña "
+                                    f"con datos (VULNERABLE)")
+            elif veredicto == "no vulnerable" and seguidas.get(s, 0) >= 2:
+                r["p2pwn_aviso"] = (
+                    f"Probado {seguidas[s]} veces en los últimos {_MINUTOS_PRUEBAS_SEGUIDAS} "
+                    f"min: con pruebas seguidas un equipo vulnerable puede contestar «exige "
+                    f"contraseña» un rato. Para estar seguro, repetir más tarde")
+            datos["pruebas"] = [t for t in datos.get("pruebas") or []
+                                if isinstance(t, (int, float)) and 0 <= ahora - t < 86400]
+            datos["pruebas"].append(ahora)
+            historial[s] = datos
+        for s in list(historial):
+            d = historial[s] if isinstance(historial[s], dict) else {}
+            viejo = not isinstance(d.get("vulnerable"), (int, float)) or \
+                ahora - d["vulnerable"] > 30 * 86400
+            if viejo and not [t for t in d.get("pruebas") or []
+                              if isinstance(t, (int, float)) and ahora - t < 86400]:
+                del historial[s]
+        _guardar_historial_p2p(historial)
 
 
 def celda_csv(valor):
@@ -17956,6 +18121,8 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                 print(f"[!] {r['sn']}: CVE por su modelo y firmware: {_texto_cves(cves)}")
         if abs(web.get("desfase_hora") or 0) > _DESFASE_HORA_AVISO:
             print(f"[!] {r['sn']}: {_texto_desfase(web['desfase_hora'])}")
+        if r.get("p2pwn_aviso"):
+            print(f"[!] {r['sn']}: {r['p2pwn_aviso']}.")
         if r.get("ip_publica"):
             print(f"[i] {r['sn']}: se conecta a Internet desde la IP pública {r['ip_publica']}. "
                   f"Para ver qué puertos tiene abiertos ahí, revisar esa IP «Por IP» "
@@ -17973,7 +18140,7 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
             w.writerow(["numero_serie", "estado", "nube", "detalle", "version_p2p", "p2pwn",
                         "video_sin_clave", "telnet", "modelo", "firmware",
                         "info_sin_clave", "ip_interna", "mac", "desfase_hora_s", "ip_publica",
-                        "consultado"]
+                        "aviso_p2p", "consultado"]
                        + (["autorizado_por", "cliente", "fecha_autorizacion"]
                           if autorizacion else []))
             hora = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
@@ -17987,7 +18154,7 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                      (r.get("datos_web") or {}).get("ip_interna", ""),
                      (r.get("datos_web") or {}).get("mac", ""),
                      (r.get("datos_web") or {}).get("desfase_hora", ""),
-                     r.get("ip_publica", ""), hora]
+                     r.get("ip_publica", ""), r.get("p2pwn_aviso", ""), hora]
                     + ([autorizacion.get("tecnico") or "", autorizacion.get("cliente") or "",
                         autorizacion.get("fecha", "")] if autorizacion else []))])
         print(f"[OK] Guardado: {ruta}")

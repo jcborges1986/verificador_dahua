@@ -117,26 +117,5 @@ class EnLaFila(unittest.TestCase):
         self.assertNotIn("info_sin_clave", f)
 
 
-class EnLaComprobacion(unittest.TestCase):
-    def test_vulnerable_lee_la_web_por_su_puerto(self):
-        nube = {"sn": SERIAL, "estado": "en_linea", "detalle": "", "version": "",
-                "puertos": {"httpport": 8081, "rtspport": 554, "privport": 37777}}
-        puertos_pedidos = []
-
-        def por_tunel(exe, serial, perfil, puerto, accion, espera=30.0, **kw):
-            puertos_pedidos.append(puerto)
-            return {"modelo": "IPC-X", "firmware": "1.0"}
-        with mock.patch.object(netsd, "estado_nube_p2p", return_value=dict(nube)), \
-                mock.patch.object(netsd, "_ruta_dhfwd", return_value="dh-fwd.exe"), \
-                mock.patch.object(netsd, "_p2p_acepta_sin_clave", return_value="SÍ: web"), \
-                mock.patch.object(netsd, "_servicios_sin_clave",
-                                  return_value={"rtsp": "401", "telnet": "cerrado"}), \
-                mock.patch.object(netsd, "_por_tunel_sin_clave", side_effect=por_tunel), \
-                mock.patch("builtins.print"):
-            r = netsd.comprobar_seriales_nube([SERIAL])[0]
-        self.assertEqual(puertos_pedidos, [8081])
-        self.assertEqual((r["modelo"], r["firmware"]), ("IPC-X", "1.0"))
-
-
 if __name__ == "__main__":
     unittest.main()

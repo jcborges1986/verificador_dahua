@@ -969,6 +969,7 @@ def fila_de_serial(r):
             "origen": "serie", "en_linea": r.get("estado", ""), "nube": r.get("nube", ""),
             "detalle": r.get("detalle", ""), "p2pwn": r.get("p2pwn", ""),
             "rtsp_sin_clave": r.get("rtsp_sin_clave", ""), "telnet": r.get("telnet", ""),
+            "p2pwn_aviso": r.get("p2pwn_aviso", ""),
             "cve_afectado": [], "cve_posible": []}
     sumar_datos_web(fila, r)
     return fila
@@ -1264,6 +1265,21 @@ def comprobar_seriales_autorizados(seriales, autorizacion, nube=None):
     return (nube or _ns().comprobar_seriales_nube)(seriales)
 
 
+def aviso_pruebas_seguidas(seriales):
+    """Texto para avisar antes de probar números de serie ya probados varias veces hace
+    poco (netsd.pruebas_p2p_recientes), o "" si no hace falta. Visto real 11/12/2026:
+    con pruebas seguidas los equipos acaban contestando «exige contraseña» un rato."""
+    ns = _ns()
+    seguidas = {s: n for s, n in ns.pruebas_p2p_recientes(seriales).items() if n >= 2}
+    if not seguidas:
+        return ""
+    lista = ", ".join(f"{s} ({n} veces)" for s, n in seguidas.items())
+    return (f"Ya probado(s) en los últimos {ns._MINUTOS_PRUEBAS_SEGUIDAS} minutos: {lista}. "
+            "Con pruebas seguidas los equipos pueden contestar «exige contraseña» un rato "
+            "aunque sean vulnerables, y el resultado no sería fiable. Mejor esperar unos "
+            "minutos.")
+
+
 def verificar_seriales(preguntar=None, nube=None, ahora=None):
     """Opción 1 del portable: la opción 18 sobre los números de serie que se
     escriban (o un .txt/.csv/.xlsx), con AUTORIZO y guardando siempre el CSV."""
@@ -1283,6 +1299,11 @@ def verificar_seriales(preguntar=None, nube=None, ahora=None):
     if autorizacion is None:
         print("[i] Sin autorización (y sin el nombre del técnico) no se comprueba nada.")
         return None
+    aviso = aviso_pruebas_seguidas(seriales)
+    if aviso:
+        print(f"\n[!] {aviso}")
+        if preguntar("    ¿Probar igualmente (s/n, por defecto n)? ").strip().lower() != "s":
+            return None
     resultados = comprobar_seriales_autorizados(seriales, autorizacion, nube)
     if resultados is None:
         return None
@@ -1617,6 +1638,8 @@ def hallazgos(fila):
     if fila.get("p2pwn") == "VULNERABLE":
         salida.append("Abre el P2P SIN CONTRASEÑA (p2pwn): con el número de serie se llega "
                       "a él desde Internet")
+    if fila.get("p2pwn_aviso"):
+        salida.append(fila["p2pwn_aviso"])
     if fila.get("rtsp_sin_clave") == "SÍ":
         salida.append("Da el VIDEO SIN CONTRASEÑA (RTSP)")
     if fila.get("telnet") == "ABIERTO":
