@@ -360,7 +360,7 @@ def _carpeta_datos_portable():
     """Dónde guarda el portable sus resultados, logs y la lista de CVE actualizada: la
     carpeta del programa o, si lo abrió el lanzador del .exe de un solo archivo
     (tools\\lanzador_portable.cs), la de ese .exe (DAHUA_PORTABLE_DATOS): el programa
-    corre en una carpeta temporal que se borra al cerrar. Instalado en el PC, en
+    corre en VerificadorDahua_programa, junto a ese .exe. Instalado en el PC, en
     Documentos\\Verificador Dahua (se conserva al desinstalar)."""
     datos = os.environ.get("DAHUA_PORTABLE_DATOS")
     if datos and os.path.isdir(datos):

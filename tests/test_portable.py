@@ -710,6 +710,48 @@ class UnSoloExe(Base):
         with open(os.path.join(destino, "portable.json"), encoding="utf-8") as f:
             self.assertEqual(f.read(), '{"modo": "verificacion"}')
 
+    @unittest.skipUnless(portable.ruta_csc(), "sin csc.exe (.NET Framework 4)")
+    def test_lanzador_real_prepara_junto_al_exe_y_reutiliza(self):
+        """Sin %TEMP% (pedido 11/12/2026: Defender lo marcaba como «dropper»): descomprime en
+        VerificadorDahua_programa\\<huella> la primera vez, la reutiliza si está intacta, la
+        rehace si alguien cambió un archivo, y otra versión borra la anterior."""
+        import subprocess
+        lanzador = portable.compilar_lanzador(
+            os.path.join(os.path.dirname(portable.__file__), "tools", "lanzador_portable.cs"),
+            os.path.join(self.dir, portable.LANZADOR))
+        exe = os.path.join(self.dir, "Verificador.exe")
+        silencio(portable.pegar_exe, lanzador, self.carpeta, exe)
+        usb = os.path.join(self.dir, "USB")
+
+        def preparar(e=exe):
+            r = subprocess.run([e, "--preparar", usb], timeout=120, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.decode("utf-8", "replace").strip()
+        primera = preparar()
+        self.assertEqual(os.path.dirname(primera), os.path.join(usb, "VerificadorDahua_programa"))
+        json_ = os.path.join(primera, "portable.json")
+        with open(json_, encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"modo": "verificacion"}')
+        self.assertTrue(os.path.isfile(os.path.join(primera, "_extraido.ok")))
+        # reutiliza: la misma carpeta, sin volver a escribir los archivos
+        antes = os.path.getmtime(json_)
+        self.assertEqual(preparar(), primera)
+        self.assertEqual(os.path.getmtime(json_), antes)
+        # alguien cambia un archivo: se vuelve a descomprimir
+        with open(json_, "w", encoding="utf-8") as f:
+            f.write("cambiado")
+        self.assertEqual(preparar(), primera)
+        with open(json_, encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"modo": "verificacion"}')
+        # otra versión: otra carpeta, y la anterior se borra
+        escribir(os.path.join(self.carpeta, "nuevo.txt"), "versión 2")
+        exe2 = os.path.join(self.dir, "Verificador2.exe")
+        silencio(portable.pegar_exe, lanzador, self.carpeta, exe2)
+        segunda = preparar(exe2)
+        self.assertNotEqual(segunda, primera)
+        self.assertFalse(os.path.exists(primera))
+        self.assertEqual(os.listdir(os.path.dirname(segunda)), [os.path.basename(segunda)])
+
     def test_ruta_lanzador_prefiere_el_bin_y_acepta_el_exe_de_antes(self):
         origen = os.path.join(self.dir, "DahuaAuditor")
         viejo = os.path.join(origen, "bin", portable.LANZADOR)

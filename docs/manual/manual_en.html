@@ -157,9 +157,12 @@ By hand, in PowerShell: <code>Get-FileHash VerificadorDahua_YYYYMMDD.exe</code>.
 <div class="seccion">
 <h2>4. Opening the portable on another PC</h2>
 <p><b>Single .exe:</b> double-click <code>VerificadorDahua_YYYYMMDD.exe</code>. The notice «Preparando el Verificador
-Dahua...» (preparing; it is shown in Spanish) appears for a few seconds while it is unpacked into a temporary folder, and then the window opens.
-When the window is closed, that temporary folder is deleted: <b>nothing is left on the PC</b>. Results are saved
-next to the .exe, in <code>reportes</code> and <code>logs</code>.</p>
+Dahua...» (preparing; it is shown in Spanish) appears for a few seconds and then the window opens. Only the first
+time: it is unpacked into the <code>VerificadorDahua_programa</code> folder <b>next to the .exe</b> and reused
+afterwards (it checks that nobody changed its files; if any changed, it prepares it again). If that place is not
+writable, it uses <code>%LOCALAPPDATA%\Verificador Dahua\programa</code>. It does not use Windows' temporary
+folder: antivirus products distrust programs that unpack themselves there. Results are saved next to the .exe, in
+<code>reportes</code> and <code>logs</code>; to copy it somewhere else, the .exe alone is enough.</p>
 <figure><img src="anotadas/preparando.png" alt="Preparing" style="max-width:55%"><figcaption>The notice while it gets ready (with the single-file .exe).</figcaption></figure>
 <p><b>Folder:</b> double-click <code>VerificadorDahua.exe</code> in the portable's folder.</p>
 <h3>The first time: Dahua's NetSDK</h3>
@@ -470,7 +473,7 @@ open channels or leave them on other people's PCs.</div>
   <tr><td>The full audit does not connect</td><td>Check the user and password, and the IP or port. The exact reason is in the Log.</td></tr>
   <tr><td>The CVE list is old</td><td><b>Update CVE</b> button (with Internet), or ask for a newer version of the verifier.</td></tr>
   <tr><td>The .exe is slow to open</td><td>That is normal: each time it unpacks the program (a few seconds, more on a slow USB stick). To make it open instantly, use «Install on this PC» or the folder version.</td></tr>
-  <tr><td>«Could not prepare the Dahua Verifier»</td><td>Not enough disk space (it needs about 100 MB free in the temporary folder) or the antivirus blocked it. It may also be an incomplete copy of the .exe: copy it again.</td></tr>
+  <tr><td>«Could not prepare the Dahua Verifier»</td><td>Not enough disk space (it needs about 100 MB free next to the .exe) or the antivirus blocked it. It may also be an incomplete copy of the .exe: copy it again.</td></tr>
   <tr><td>«About» says the hash does <b>NOT match</b></td><td>The program is not the one that was generated (someone changed it or the copy is damaged). Do not use it: ask for a new copy and check its hash.</td></tr>
   <tr><td>The reports cite Spanish law and the client is in another country</td><td><b>Idioma / Language</b> button (or option 6 in the console): country <b>Generic</b>, in Spanish or English. It applies to the reports made from then on.</td></tr>
   <tr><td>It says there is a new version</td><td>Open the download page from the notice and check the SHA-256 hash of what you download. To stop it checking: <code>"buscar_actualizaciones": false</code> in <code>config.json</code>.</td></tr>

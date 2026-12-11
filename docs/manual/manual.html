@@ -157,9 +157,12 @@ A mano, en PowerShell: <code>Get-FileHash VerificadorDahua_AAAAMMDD.exe</code>.<
 <div class="seccion">
 <h2>4. Abrir el portable en otro PC</h2>
 <p><b>Un solo .exe:</b> doble clic en <code>VerificadorDahua_AAAAMMDD.exe</code>. Sale el aviso
-«Preparando el Verificador Dahua...» unos segundos (lo descomprime en una carpeta temporal) y se abre la ventana.
-Al cerrar la ventana, esa carpeta temporal se borra: <b>no queda nada en el PC</b>. Los resultados se guardan
-junto al .exe, en <code>reportes</code> y <code>logs</code>.</p>
+«Preparando el Verificador Dahua...» unos segundos y se abre la ventana. Solo la primera vez: lo descomprime en la
+carpeta <code>VerificadorDahua_programa</code> <b>junto al .exe</b> y las veces siguientes la reutiliza (comprueba
+que nadie ha cambiado sus archivos; si alguno cambió, la vuelve a preparar). Si ahí no se puede escribir, usa
+<code>%LOCALAPPDATA%\Verificador Dahua\programa</code>. No usa la carpeta temporal de Windows: los antivirus
+desconfían de los programas que se descomprimen ahí. Los resultados se guardan junto al .exe, en
+<code>reportes</code> y <code>logs</code>; al copiar el .exe a otro sitio basta con él solo.</p>
 <figure><img src="anotadas/preparando.png" alt="Preparando" style="max-width:55%"><figcaption>El aviso mientras se prepara (con el .exe de un solo archivo).</figcaption></figure>
 <p><b>En carpeta:</b> doble clic en <code>VerificadorDahua.exe</code> de la carpeta del portable.</p>
 <h3>La primera vez: el NetSDK de Dahua</h3>
@@ -470,7 +473,7 @@ canales abiertos ni los dejes en PCs ajenos.</div>
   <tr><td>La auditoría completa no conecta</td><td>Revisar usuario y contraseña, y la IP o el puerto. El motivo exacto está en el Registro.</td></tr>
   <tr><td>La lista de CVE es antigua</td><td>Botón <b>Actualizar CVE</b> (con Internet), o pedir una versión más reciente del verificador.</td></tr>
   <tr><td>El .exe tarda en abrir</td><td>Es normal: cada vez descomprime el programa (unos segundos, más en un USB lento). Para que abra al momento, usar «Instalar en este PC» o la versión en carpeta.</td></tr>
-  <tr><td>«No se pudo preparar el Verificador Dahua»</td><td>Falta espacio en el disco (necesita unos 100 MB libres en la carpeta temporal) o el antivirus lo bloqueó. También puede ser una copia incompleta del .exe: copiarlo de nuevo.</td></tr>
+  <tr><td>«No se pudo preparar el Verificador Dahua»</td><td>Falta espacio en el disco (necesita unos 100 MB libres junto al .exe) o el antivirus lo bloqueó. También puede ser una copia incompleta del .exe: copiarlo de nuevo.</td></tr>
   <tr><td>«Acerca de» dice que la huella <b>NO coincide</b></td><td>El programa no es el que se generó (alguien lo cambió o la copia está dañada). No usarlo: pedir una copia nueva y comprobar su huella.</td></tr>
   <tr><td>Los informes citan leyes españolas y el cliente es de otro país</td><td>Botón <b>Idioma / Language</b> (u opción 6 de la consola): país <b>Genérico</b>, en español o en inglés. Vale para los informes que se hagan desde ese momento.</td></tr>
   <tr><td>Avisa de una versión nueva</td><td>Abrir la página de descarga desde el aviso y comprobar la huella SHA-256 de lo que se baje. Para que no busque: <code>"buscar_actualizaciones": false</code> en <code>config.json</code>.</td></tr>

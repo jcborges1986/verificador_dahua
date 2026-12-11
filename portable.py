@@ -772,7 +772,7 @@ def opcion_generar_portable(preguntar=None, elegir_carpeta=None):
 NOMBRE_APP = "Verificador Dahua"
 CLAVE_DESINSTALAR = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VerificadorDahua"
 # Lo que no se copia al instalar: datos de este uso del portable y el candado del lanzador.
-NO_INSTALAR = {"reportes", "logs", "_en_uso.lock"}
+NO_INSTALAR = {"reportes", "logs", "_en_uso.lock", "_extraido.ok"}
 
 
 def ruta_instalacion():

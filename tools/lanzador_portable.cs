@@ -4,13 +4,23 @@
 // 16 bytes: "DHVERIF1" + la posición (int64, little-endian) donde empieza el .zip.
 //
 // Al abrirlo:
-//   1. descomprime el portable en %TEMP%\DahuaVerificador_xxxxxxxx (aviso "Preparando...");
-//   2. abre VerificadorDahua.exe de esa carpeta con DAHUA_PORTABLE_DATOS = la carpeta de este
+//   1. descomprime el portable en VerificadorDahua_programa\<huella> JUNTO A ESTE .EXE (si ahí
+//      no se puede escribir, en %LOCALAPPDATA%\Verificador Dahua\programa\<huella>), con el
+//      aviso "Preparando..." solo la primera vez. NO en %TEMP%: un .exe que descomprime en
+//      %TEMP% lo que lleva dentro, lo ejecuta y lo borra es lo que hace un «dropper», y los
+//      antivirus por aprendizaje automático lo marcaban (Microsoft Defender
+//      Program:Win32/Wacapew.C!ml, VirusTotal 11/12/2026). <huella> = SHA-256 del portable
+//      pegado: otra versión, otra carpeta;
+//   2. las veces siguientes la reutiliza si sus archivos siguen intactos (las huellas de cada
+//      uno quedan en _extraido.ok al descomprimir y se comprueban al arrancar); si no, la
+//      vuelve a descomprimir;
+//   3. abre VerificadorDahua.exe de esa carpeta con DAHUA_PORTABLE_DATOS = la carpeta de este
 //      .exe: los resultados, los logs y la lista de CVE actualizada quedan junto al .exe
 //      (y DAHUA_PORTABLE_EXE = este .exe, para su huella SHA-256 en «Acerca de»);
-//   3. al cerrarse, cierra lo que quedó abierto de esa carpeta (túneles dh-fwd) y la borra.
-// Las carpetas de veces anteriores que quedaron (corte de luz, programa matado) se borran al
-// arrancar, salvo las que estén en uso (las protege el archivo _en_uso.lock).
+//   4. al cerrarse, si nadie más la usa, cierra lo que quedó abierto de esa carpeta (túneles
+//      dh-fwd). La carpeta se queda para la próxima vez.
+// Las carpetas de otras versiones se borran al arrancar, salvo las que estén en uso (las
+// protege el archivo _en_uso.lock, abierto mientras corre el programa).
 //
 // Firma digital (Authenticode): signtool añade la firma AL FINAL del archivo, detrás de la
 // cola. Por eso la cola se busca justo antes de la tabla de certificados que indica la
@@ -18,6 +28,8 @@
 // .zip pegado: si alguien cambia un solo byte del portable, Windows la da por rota.
 //
 // --solo-extraer CARPETA: solo descomprime (para las pruebas).
+// --preparar CARPETA: prepara VerificadorDahua_programa dentro de CARPETA como al abrirlo
+// (descomprime o reutiliza, limpia otras versiones) y escribe la carpeta usada (pruebas).
 //
 // Lo compila build.bat (o portable.py) con el csc.exe que trae Windows (.NET Framework 4.5+):
 //   csc /target:winexe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll
@@ -48,8 +60,10 @@ using System.Windows.Forms;
 static class Lanzador
 {
     const string MARCA = "DHVERIF1";
-    const string PREFIJO = "DahuaVerificador_";
+    const string PREFIJO = "DahuaVerificador_";   // carpetas de %TEMP% de versiones viejas
     const string CANDADO = "_en_uso.lock";
+    const string LISTO = "_extraido.ok";
+    const string PROGRAMA = "VerificadorDahua_programa";
 
     // Las DLL que se carguen por nombre, solo de System32 y de la carpeta del programa:
     // nunca del directorio actual (el USB o la carpeta de Descargas).
@@ -72,6 +86,16 @@ static class Lanzador
             try { Extraer(yo, args[1]); return 0; }
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
         }
+        if (args.Length == 2 && args[0] == "--preparar")
+        {
+            try
+            {
+                string d = Preparar(yo, Path.Combine(args[1], PROGRAMA), false);
+                Console.Out.WriteLine(d);
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        }
         Application.EnableVisualStyles();
         if (EsLanzadorVacio(yo))
         {
@@ -80,16 +104,12 @@ static class Lanzador
             return 1;
         }
         LimpiarAnteriores();
-        string destino = Path.Combine(Path.GetTempPath(),
-                                      PREFIJO + Guid.NewGuid().ToString("N").Substring(0, 8));
+        string destino = null;
         FileStream candado = null;
         try
         {
-            Directory.CreateDirectory(destino);
-            candado = new FileStream(Path.Combine(destino, CANDADO), FileMode.Create,
-                                     FileAccess.ReadWrite, FileShare.None);
-            Exception error = ExtraerConAviso(yo, destino);
-            if (error != null)
+            try { destino = PrepararConAviso(yo); }
+            catch (Exception error)
             {
                 MessageBox.Show("No se pudo preparar el Verificador Dahua:\n\n" + error.Message +
                                 "\n\nComprueba que hay espacio libre en el disco y que el antivirus " +
@@ -97,6 +117,7 @@ static class Lanzador
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
+            candado = AbrirCandado(destino);
             var psi = new ProcessStartInfo(Path.Combine(destino, "VerificadorDahua.exe"));
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
@@ -120,7 +141,174 @@ static class Lanzador
         finally
         {
             if (candado != null) candado.Dispose();
-            Borrar(destino);
+            if (destino != null && !EnUso(destino)) CerrarProcesos(destino);
+        }
+    }
+
+    // ------------------------------------------------------------ carpeta del programa
+
+    // Dónde se descomprime: junto a este .exe; si ahí no se puede escribir (USB protegido,
+    // Program Files), en %LOCALAPPDATA%. Nunca en %TEMP%.
+    static string CarpetaBase(string yo)
+    {
+        string junto = Path.Combine(Path.GetDirectoryName(yo), PROGRAMA);
+        try
+        {
+            Directory.CreateDirectory(junto);
+            string prueba = Path.Combine(junto, "_escritura_" + Guid.NewGuid().ToString("N"));
+            File.WriteAllText(prueba, "");
+            File.Delete(prueba);
+            return junto;
+        }
+        catch
+        {
+            return Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData), "Verificador Dahua", "programa");
+        }
+    }
+
+    // La carpeta lista para abrir el programa: la de esta versión si está intacta, o
+    // recién descomprimida. Limpia las de otras versiones que no estén en uso.
+    static string Preparar(string yo, string baseDir, bool conAviso)
+    {
+        Directory.CreateDirectory(baseDir);
+        string huella = HuellaPaquete(yo);
+        string destino = Path.Combine(baseDir, huella.Substring(0, 16));
+        LimpiarOtrasVersiones(baseDir, destino);
+        if (Intacta(destino)) return destino;
+        if (Directory.Exists(destino) && !EnUso(destino)) BorrarCarpeta(destino);
+        string temporal = destino + ".tmp" + Guid.NewGuid().ToString("N").Substring(0, 6);
+        try
+        {
+            if (conAviso)
+            {
+                Exception error = ExtraerConAviso(yo, temporal);
+                if (error != null) throw error;
+            }
+            else Extraer(yo, temporal);
+            File.WriteAllText(Path.Combine(temporal, LISTO), Manifiesto(temporal), Encoding.UTF8);
+            try { Directory.Move(temporal, destino); }
+            catch (IOException)
+            {
+                // Otra copia del programa la preparó a la vez: vale la suya si está bien.
+                if (!Intacta(destino)) throw;
+            }
+        }
+        finally { BorrarCarpeta(temporal); }
+        if (!Intacta(destino))
+            throw new InvalidDataException("la carpeta del programa no quedó completa (" + destino + ")");
+        return destino;
+    }
+
+    static string PrepararConAviso(string yo)
+    {
+        return Preparar(yo, CarpetaBase(yo), true);
+    }
+
+    // SHA-256 del portable pegado (sin la cola ni la firma): identifica la versión.
+    static string HuellaPaquete(string yo)
+    {
+        using (var fs = new FileStream(yo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            long fin = FinDelPaquete(fs);
+            if (fin < 16) throw new InvalidDataException("no lleva el portable dentro (¿copia incompleta?)");
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return Hex(sha.ComputeHash(new Trozo(fs, 0, fin)));
+        }
+    }
+
+    static string Hex(byte[] b)
+    {
+        var s = new StringBuilder(b.Length * 2);
+        foreach (byte x in b) s.Append(x.ToString("x2"));
+        return s.ToString();
+    }
+
+    static string HuellaArchivo(string ruta)
+    {
+        using (var fs = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+            return Hex(sha.ComputeHash(fs));
+    }
+
+    // Una línea por archivo: "huella ruta relativa".
+    static string Manifiesto(string carpeta)
+    {
+        string raiz = Path.GetFullPath(carpeta).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var s = new StringBuilder();
+        var archivos = Directory.GetFiles(carpeta, "*", SearchOption.AllDirectories);
+        Array.Sort(archivos, StringComparer.OrdinalIgnoreCase);
+        foreach (string a in archivos)
+        {
+            string rel = Path.GetFullPath(a).Substring(raiz.Length);
+            if (rel == LISTO || rel == CANDADO) continue;
+            s.Append(HuellaArchivo(a)).Append(' ').Append(rel).Append('\n');
+        }
+        return s.ToString();
+    }
+
+    // ¿Está completa y sin cambios? Cada archivo del manifiesto con su misma huella.
+    static bool Intacta(string carpeta)
+    {
+        string listo = Path.Combine(carpeta, LISTO);
+        if (!File.Exists(listo)) return false;
+        try
+        {
+            int n = 0;
+            foreach (string linea in File.ReadAllLines(listo, Encoding.UTF8))
+            {
+                if (linea.Length < 66) continue;
+                string ruta = Path.Combine(carpeta, linea.Substring(65));
+                if (!File.Exists(ruta) || HuellaArchivo(ruta) != linea.Substring(0, 64)) return false;
+                n++;
+            }
+            return n > 0;
+        }
+        catch { return false; }
+    }
+
+    // El candado se abre compartido: varias copias del programa pueden usar la misma
+    // carpeta; para borrarla hay que poder abrirlo en exclusiva (nadie la usa).
+    static FileStream AbrirCandado(string carpeta)
+    {
+        return new FileStream(Path.Combine(carpeta, CANDADO), FileMode.OpenOrCreate,
+                              FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+    }
+
+    static bool EnUso(string carpeta)
+    {
+        string c = Path.Combine(carpeta, CANDADO);
+        if (!File.Exists(c)) return false;
+        try
+        {
+            using (new FileStream(c, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            return false;
+        }
+        catch { return true; }
+    }
+
+    static void LimpiarOtrasVersiones(string baseDir, string actual)
+    {
+        try
+        {
+            foreach (string d in Directory.GetDirectories(baseDir))
+            {
+                if (string.Equals(Path.GetFullPath(d), Path.GetFullPath(actual),
+                                  StringComparison.OrdinalIgnoreCase)) continue;
+                // Las .tmp de otra copia que esté descomprimiendo ahora mismo: solo viejas.
+                if (d.Contains(".tmp") && Directory.GetLastWriteTimeUtc(d) > DateTime.UtcNow.AddHours(-1)) continue;
+                if (!EnUso(d)) BorrarCarpeta(d);
+            }
+        }
+        catch { }
+    }
+
+    static void BorrarCarpeta(string carpeta)
+    {
+        for (int intento = 0; intento < 5 && Directory.Exists(carpeta); intento++)
+        {
+            try { Directory.Delete(carpeta, true); return; }
+            catch { Thread.Sleep(300); }
         }
     }
 
@@ -135,16 +323,16 @@ static class Lanzador
         f.MaximizeBox = false;
         f.MinimizeBox = false;
         f.ControlBox = false;
-        f.ClientSize = new Size(380, 96);
+        f.ClientSize = new Size(440, 104);
         f.BackColor = Color.White;
         var texto = new Label();
-        texto.Text = "Preparando el Verificador Dahua...\nTarda unos segundos; al cerrarlo no queda nada en este PC.";
+        texto.Text = "Preparando el Verificador Dahua (solo la primera vez)...\nSe guarda junto a este .exe, en " + PROGRAMA + ".";
         texto.Font = new Font("Segoe UI", 9.5f);
-        texto.SetBounds(16, 14, 350, 40);
+        texto.SetBounds(16, 14, 412, 44);
         var barra = new ProgressBar();
         barra.Style = ProgressBarStyle.Marquee;
         barra.MarqueeAnimationSpeed = 30;
-        barra.SetBounds(16, 60, 348, 18);
+        barra.SetBounds(16, 68, 408, 18);
         f.Controls.Add(texto);
         f.Controls.Add(barra);
         f.Shown += delegate
@@ -274,29 +462,24 @@ static class Lanzador
         return -1;
     }
 
-    // Cierra lo que siga abierto desde esa carpeta (túneles dh-fwd) y la borra.
-    static void Borrar(string carpeta)
+    // Cierra lo que siga abierto desde esa carpeta (túneles dh-fwd). La carpeta se queda.
+    static void CerrarProcesos(string carpeta)
     {
         if (!Directory.Exists(carpeta)) return;
         string raiz = Path.GetFullPath(carpeta) + Path.DirectorySeparatorChar;
-        for (int intento = 0; intento < 20; intento++)
+        foreach (Process p in Process.GetProcesses())
         {
-            foreach (Process p in Process.GetProcesses())
+            try
             {
-                try
-                {
-                    string ruta = p.MainModule.FileName;
-                    if (ruta.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) p.Kill();
-                }
-                catch { }
-                finally { p.Dispose(); }
+                string ruta = p.MainModule.FileName;
+                if (ruta.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) p.Kill();
             }
-            try { Directory.Delete(carpeta, true); return; }
-            catch { Thread.Sleep(500); }
+            catch { }
+            finally { p.Dispose(); }
         }
     }
 
-    // Restos de veces anteriores que no estén en uso.
+    // Restos en %TEMP% de las versiones que descomprimían ahí, si no están en uso.
     static void LimpiarAnteriores()
     {
         try

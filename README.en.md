@@ -88,8 +88,9 @@ Also:
   stick: if it is lost, nobody can read the reports. They are opened on your PC with the
   private key or with a paper recovery sheet.
 - **Portable single .exe**: a launcher (`tools/lanzador_portable.cs`) carries the verifier
-  compressed inside, unpacks it into a temporary folder, runs it and deletes it on close.
-  Results stay next to the .exe.
+  compressed inside and, the first time, unpacks it into `VerificadorDahua_programa` next to
+  the .exe (not into %TEMP%); afterwards it reuses it if its files are intact. Results stay
+  next to the .exe.
 - **Hardened DLL loading**: DLLs are only searched for in the program folder and in
   System32, never in the current directory or in the PATH.
 - **Trusted CVE list and `dh-fwd.exe`**: the .exe carries their SHA-256 hashes and only

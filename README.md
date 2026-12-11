@@ -84,8 +84,9 @@ Además:
   nadie puede leer los informes. Se abren en tu PC con la clave privada o con una hoja de
   recuperación en papel.
 - **Portable en un solo .exe**: un lanzador (`tools/lanzador_portable.cs`) lleva el
-  verificador comprimido dentro, lo descomprime en una carpeta temporal, lo ejecuta y la
-  borra al cerrar. Los resultados quedan junto al .exe.
+  verificador comprimido dentro y la primera vez lo descomprime en `VerificadorDahua_programa`
+  junto al .exe (no en %TEMP%); las siguientes lo reutiliza si sus archivos siguen intactos.
+  Los resultados quedan junto al .exe.
 - **Carga de DLL endurecida**: las DLL solo se buscan en la carpeta del programa y en
   System32, nunca en el directorio actual ni en el PATH.
 - **Lista de CVE y `dh-fwd.exe` de confianza**: el .exe lleva dentro sus huellas SHA-256 y
