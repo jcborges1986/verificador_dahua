@@ -15318,6 +15318,154 @@ def _servicios_sin_clave(exe, serial, perfil, puerto_rtsp=None):
     return {"rtsp": rtsp, "telnet": telnet}
 
 
+# Lo que la web de muchos equipos Dahua entrega SIN contraseña (visto real 11/12/2026
+# en una cámara de 2016 por el túnel P2P sin clave: modelo, firmware con su fecha,
+# serie, IP interna y MAC; la hora, por ONVIF). Solo lecturas (GET y el primer paso
+# del login, que es un reto y no prueba contraseña). Los equipos nuevos piden
+# contraseña para todo esto y no dan nada.
+_MAGICBOX_SIN_CLAVE = (("modelo", "getDeviceType", "type"),
+                       ("firmware", "getSoftwareVersion", "version"),
+                       ("serie_web", "getSerialNo", "sn"),
+                       ("fabricante", "getVendor", "vendor"))
+_ONVIF_HORA = ('<?xml version="1.0" encoding="UTF-8"?><s:Envelope '
+               'xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+               'xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><s:Body>'
+               '<tds:GetSystemDateAndTime/></s:Body></s:Envelope>')
+
+
+def _http_por_tunel(puerto_local, ruta, datos=None, cabeceras=None, timeout=10.0, intentos=2):
+    """(código, cuerpo) de una petición a la web del equipo por el túnel; (None, b"")
+    si no contesta. Un error HTTP (401...) devuelve su código."""
+    import urllib.error
+    import urllib.request
+    for n in range(intentos):
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{puerto_local}{ruta}", data=datos,
+                                         headers=cabeceras or {})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.read(65536)
+        except urllib.error.HTTPError as e:
+            return e.code, b""
+        except Exception:
+            if n + 1 < intentos:
+                time.sleep(1.0)
+    return None, b""
+
+
+def _firmware_de_version(texto):
+    """'version=2.460.0000.2.R,build:2016-12-16' -> '2.460.0000.2.R (build 2016-12-16)',
+    con la fecha en la forma que entiende _fecha_build (para fechar las CVE)."""
+    texto = str(texto or "").strip()
+    m = re.match(r"([^,\s]+)\s*,?\s*(?:build|build date)\s*[:=]?\s*(\d{4})-(\d{1,2})-(\d{1,2})",
+                 texto, re.I)
+    if m:
+        return f"{m.group(1)} (build {m.group(2)}-{int(m.group(3)):02d}-{int(m.group(4)):02d})"
+    return texto
+
+
+def _desfase_onvif(cuerpo, ahora=None):
+    """Segundos que el reloj del equipo va por delante (+) o por detrás (-) según su
+    UTCDateTime de ONVIF; None si no se entiende."""
+    texto = cuerpo.decode("utf-8", "ignore") if isinstance(cuerpo, bytes) else str(cuerpo)
+    m = re.search(r"UTCDateTime>(.*?)</[\w:]*UTCDateTime", texto, re.S)
+    if not m:
+        return None
+
+    def _num(nombre):
+        v = re.search(rf"<[\w:]*{nombre}>\s*(\d+)\s*<", m.group(1))
+        return int(v.group(1)) if v else None
+    partes = [_num(n) for n in ("Year", "Month", "Day", "Hour", "Minute", "Second")]
+    if None in partes:
+        return None
+    try:
+        equipo = datetime(*partes, tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    ahora = ahora or datetime.now(timezone.utc)
+    return int(round((equipo - ahora).total_seconds()))
+
+
+_DESFASE_HORA_AVISO = 120   # s; menos que eso no cambia nada en una prueba
+
+
+def _texto_desfase(segundos):
+    """'Reloj del equipo 5 min adelantado ...' para el aviso y el informe."""
+    minutos = abs(segundos) / 60
+    cuanto = f"{minutos:.0f} min" if minutos < 120 else f"{minutos / 60:.1f} h"
+    return (f"Reloj del equipo {cuanto} {'adelantado' if segundos > 0 else 'atrasado'}: "
+            f"la hora de sus grabaciones no es la real")
+
+
+def _lista_datos_web(web):
+    """'modelo, firmware, número de serie, IP interna y MAC' según lo que dio."""
+    nombres = [n for c, n in (("modelo", "modelo"), ("firmware", "firmware"),
+                              ("serie_web", "número de serie"), ("ip_interna", "IP interna"),
+                              ("mac", "MAC")) if web.get(c)]
+    if not nombres:
+        return "su identidad"
+    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+
+
+def _datos_web_sin_clave(puerto_local, timeout=10.0):
+    """Lo que la web del equipo (por el túnel) entrega sin contraseña. Devuelve un
+    dict con lo que haya: modelo, firmware, serie_web, fabricante, clase, ip_interna,
+    mac, puerto_web_externo, desfase_hora (s) e info_sin_clave (True si contestó
+    alguna consulta de identidad sin pedir contraseña)."""
+    datos = {}
+    for clave, accion, campo in _MAGICBOX_SIN_CLAVE:
+        codigo, cuerpo = _http_por_tunel(puerto_local, f"/cgi-bin/magicBox.cgi?action={accion}",
+                                         timeout=timeout)
+        if codigo != 200:
+            continue
+        m = re.search(rf"^\s*{campo}\s*=\s*(.+?)\s*$", cuerpo.decode("utf-8", "ignore"), re.M)
+        if m and m.group(1):
+            datos[clave] = m.group(1)
+    if datos:
+        datos["info_sin_clave"] = True
+    if datos.get("firmware"):
+        datos["firmware"] = _firmware_de_version(datos["firmware"])
+    codigo, cuerpo = _http_por_tunel(puerto_local, "/web_caps/webCapsConfig", timeout=timeout)
+    if codigo == 200:
+        try:
+            caps = json.loads(cuerpo.decode("utf-8", "ignore"))
+        except ValueError:
+            caps = {}
+        if isinstance(caps, dict):
+            datos.setdefault("modelo", str(caps.get("deviceType") or "").strip() or None)
+            if caps.get("deviceClass"):
+                datos["clase"] = str(caps["deviceClass"])
+            ip = str((caps.get("eth0") or {}).get("IPAddress") or "").strip()
+            if ip:
+                datos["ip_interna"] = ip
+            web = caps.get("HttpPort") or {}
+            if web.get("OuterPort") and web.get("OuterPort") != web.get("InnerPort"):
+                datos["puerto_web_externo"] = web["OuterPort"]
+            if caps.get("deviceType") or ip:
+                datos["info_sin_clave"] = True
+        if not datos.get("modelo"):
+            datos.pop("modelo", None)
+    reto = json.dumps({"method": "global.login", "params": {
+        "userName": "admin", "password": "", "clientType": "Web3.0", "loginType": "Direct"},
+        "id": 1}).encode()
+    codigo, cuerpo = _http_por_tunel(puerto_local, "/RPC2_Login", reto,
+                                     {"Content-Type": "application/json"}, timeout=timeout)
+    if codigo == 200:
+        try:
+            params = json.loads(cuerpo.decode("utf-8", "ignore")).get("params") or {}
+        except (ValueError, AttributeError):
+            params = {}
+        mac = str(params.get("mac") or "").strip().upper()
+        if re.fullmatch(r"[0-9A-F]{12}", mac):
+            datos["mac"] = ":".join(mac[i:i + 2] for i in range(0, 12, 2))
+    codigo, cuerpo = _http_por_tunel(puerto_local, "/onvif/device_service", _ONVIF_HORA.encode(),
+                                     {"Content-Type": "application/soap+xml"}, timeout=timeout)
+    if codigo == 200:
+        desfase = _desfase_onvif(cuerpo)
+        if desfase is not None:
+            datos["desfase_hora"] = desfase
+    return {k: v for k, v in datos.items() if v not in (None, "")}
+
+
 def _capturas_por_tunel_web(exe, serial, usuario, password, perfil, res, espera=35.0):
     """Imágenes por la web del equipo (snapshot.cgi) a través de un túnel corto
     de dh-fwd al puerto HTTP, para cuando por NetSDK no salió ninguna."""
@@ -17654,17 +17802,24 @@ def comprobar_seriales_nube(seriales):
         # A los vulnerables, por ese mismo túnel: video sin contraseña y Telnet.
         abiertos = [r for r in vivos if r["p2pwn"] == "VULNERABLE"]
         if abiertos:
-            print(f"[i] {len(abiertos)} vulnerable(s): miro si dan el video sin contraseña "
-                  f"y si tienen Telnet abierto...")
+            print(f"[i] {len(abiertos)} vulnerable(s): miro si dan el video sin contraseña, "
+                  f"si tienen Telnet abierto y qué entrega su web sin contraseña...")
 
             def _extra(r):
                 perfil = "smartpss" if r.get("nube") == "easy4ip" else "dmss"
                 try:
-                    return _servicios_sin_clave(exe, r["sn"], perfil,
-                                                (r.get("puertos") or {}).get("rtspport"))
+                    extra = _servicios_sin_clave(exe, r["sn"], perfil,
+                                                 (r.get("puertos") or {}).get("rtspport"))
                 except Exception as ex:
                     log.info("Servicios sin clave de %s: %s", r["sn"], ex)
-                    return {}
+                    extra = {}
+                try:
+                    extra["web"] = _por_tunel_sin_clave(
+                        exe, r["sn"], perfil, (r.get("puertos") or {}).get("httpport") or 80,
+                        _datos_web_sin_clave) or {}
+                except Exception as ex:
+                    log.info("Datos web sin clave de %s: %s", r["sn"], ex)
+                return extra
             with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(abiertos))) as hilos:
                 for r, extra in zip(abiertos, hilos.map(_extra, abiertos)):
                     rtsp, telnet = extra.get("rtsp") or "", extra.get("telnet")
@@ -17672,6 +17827,11 @@ def comprobar_seriales_nube(seriales):
                                            else "no" if "401" in rtsp else "sin veredicto")
                     r["telnet"] = {"ABIERTO": "ABIERTO", "cerrado": "cerrado"}.get(
                         telnet, "sin veredicto")
+                    web = extra.get("web") or {}
+                    if web:
+                        r["datos_web"] = web
+                        r["modelo"] = web.get("modelo") or ""
+                        r["firmware"] = web.get("firmware") or ""
     elif vivos:
         print("[i] Sin bin\\dh-fwd.exe no se puede comprobar si son vulnerables a p2pwn.")
     return resultados
@@ -17707,6 +17867,9 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                 extra.append(f"p2pwn: {r['p2pwn']}")
             if r.get("rtsp_sin_clave"):
                 extra.append(f"video sin clave: {r['rtsp_sin_clave']}; Telnet: {r['telnet']}")
+            if r.get("modelo") or r.get("firmware"):
+                extra.append(" ".join(x for x in (r.get("modelo"), r.get("firmware") and
+                                                  f"firmware {r['firmware']}") if x))
             linea += "  " + "; ".join(extra)
         else:
             linea += "  " + r["detalle"]
@@ -17727,6 +17890,16 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
             if r.get("telnet") == "ABIERTO":
                 print(f"[!] {r['sn']}: TELNET ABIERTO: servicio de mantenimiento de fábrica; "
                       f"se cierra actualizando el firmware.")
+    for r in resultados:
+        web = r.get("datos_web") or {}
+        if web.get("info_sin_clave"):
+            print(f"[!] {r['sn']}: su web entrega SIN CONTRASEÑA {_lista_datos_web(web)}.")
+        if r.get("firmware"):
+            cves = vulnerabilidades_de(r.get("modelo"), r["firmware"])
+            if cves:
+                print(f"[!] {r['sn']}: CVE por su modelo y firmware: {_texto_cves(cves)}")
+        if abs(web.get("desfase_hora") or 0) > _DESFASE_HORA_AVISO:
+            print(f"[!] {r['sn']}: {_texto_desfase(web['desfase_hora'])}")
     if any(r.get("p2pwn") == "sin veredicto" for r in resultados):
         print("    'sin veredicto': el túnel no respondió a tiempo (enlace inestable); repite.")
     if guardar is None:
@@ -17738,7 +17911,8 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
         with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f, delimiter=";")
             w.writerow(["numero_serie", "estado", "nube", "detalle", "version_p2p", "p2pwn",
-                        "video_sin_clave", "telnet", "consultado"]
+                        "video_sin_clave", "telnet", "modelo", "firmware",
+                        "info_sin_clave", "ip_interna", "mac", "desfase_hora_s", "consultado"]
                        + (["autorizado_por", "cliente", "fecha_autorizacion"]
                           if autorizacion else []))
             hora = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
@@ -17746,7 +17920,12 @@ def _mostrar_seriales_nube(resultados, guardar=None, autorizacion=None):
                 w.writerow([celda_csv(v) for v in (
                     [r["sn"], marcas.get(r["estado"], r["estado"]), r.get("nube", ""),
                      r["detalle"], r["version"], r.get("p2pwn", ""),
-                     r.get("rtsp_sin_clave", ""), r.get("telnet", ""), hora]
+                     r.get("rtsp_sin_clave", ""), r.get("telnet", ""),
+                     r.get("modelo", ""), r.get("firmware", ""),
+                     "SÍ" if (r.get("datos_web") or {}).get("info_sin_clave") else "",
+                     (r.get("datos_web") or {}).get("ip_interna", ""),
+                     (r.get("datos_web") or {}).get("mac", ""),
+                     (r.get("datos_web") or {}).get("desfase_hora", ""), hora]
                     + ([autorizacion.get("tecnico") or "", autorizacion.get("cliente") or "",
                         autorizacion.get("fecha", "")] if autorizacion else []))])
         print(f"[OK] Guardado: {ruta}")

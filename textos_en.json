@@ -3007,5 +3007,14 @@
 "Novedades:": "What's new:",
 "Se descarga de la página de la Release en GitHub; comprueba allí su huella SHA-256 antes de usarla.": "Download it from the Release page on GitHub; check its SHA-256 there before using it.",
 "Versión nueva": "New version",
-"Descarga:": "Download:"
+"Descarga:": "Download:",
+": CVE por su modelo y firmware:": ": CVEs for its model and firmware:",
+": la hora de sus grabaciones no es la real": ": its recordings do not have the real time",
+": su web entrega SIN CONTRASEÑA": ": its web interface gives out WITHOUT A PASSWORD",
+"Reloj del equipo": "Device clock",
+"Su web entrega SIN CONTRASEÑA su modelo, firmware y red interna (cualquiera sabe qué fallos tiene sin entrar)": "Its web interface gives out its model, firmware and internal network WITHOUT A PASSWORD (anyone can tell its flaws without logging in)",
+"su identidad": "its identity",
+"vulnerable(s): miro si dan el video sin contraseña, si tienen Telnet abierto y qué entrega su web sin contraseña...": "vulnerable: checking whether they give video without a password, have Telnet open and what their web interface gives out without a password...",
+"no se pudo fechar el firmware": "the firmware could not be dated",
+"su ficha no dice hasta qué versión afecta": "its record does not say up to which version it applies"
 }

@@ -949,7 +949,7 @@ def nivel(fila):
     if fila.get("origen") == "serie":
         if fila.get("en_linea") != "en_linea" or fila.get("p2pwn") in ("", None, "sin veredicto"):
             return SIN_DATOS
-        return BIEN
+        return AVISO if fila.get("cve_afectado") or fila.get("cve_posible") else BIEN
     if fila.get("cve_afectado") or fila.get("cve_posible") or not fila.get("firmware"):
         return AVISO
     return BIEN
@@ -965,11 +965,34 @@ def resumen(filas):
 
 def fila_de_serial(r):
     """Un resultado de netsd.comprobar_seriales_nube con la forma de las filas de la red."""
-    return {"ip": "", "serial": r.get("sn", ""), "modelo": "", "firmware": "",
+    fila = {"ip": "", "serial": r.get("sn", ""), "modelo": "", "firmware": "",
             "origen": "serie", "en_linea": r.get("estado", ""), "nube": r.get("nube", ""),
             "detalle": r.get("detalle", ""), "p2pwn": r.get("p2pwn", ""),
             "rtsp_sin_clave": r.get("rtsp_sin_clave", ""), "telnet": r.get("telnet", ""),
             "cve_afectado": [], "cve_posible": []}
+    sumar_datos_web(fila, r)
+    return fila
+
+
+def sumar_datos_web(fila, r):
+    """Lo que la web del equipo dio sin contraseña por el túnel P2P (modelo, firmware,
+    IP interna, MAC, hora; ver netsd._datos_web_sin_clave) pasa a la fila, sin pisar lo
+    que ya se sabía (p. ej. por el broadcast). Con firmware, se calculan sus CVE."""
+    web = r.get("datos_web") or {}
+    if not web:
+        return fila
+    for clave, origen in (("modelo", "modelo"), ("firmware", "firmware"), ("mac", "mac"),
+                          ("ip_interna", "ip_interna")):
+        if web.get(origen) and not fila.get(clave):
+            fila[clave] = web[origen]
+    for clave in ("info_sin_clave", "desfase_hora", "puerto_web_externo"):
+        if clave in web:
+            fila[clave] = web[clave]
+    if fila.get("firmware") and not (fila.get("cve_afectado") or fila.get("cve_posible")):
+        cves = _ns().vulnerabilidades_de(fila.get("modelo"), fila["firmware"])
+        fila["cve_afectado"] = [c for c in cves if c["estado"] == "afectado"]
+        fila["cve_posible"] = [c for c in cves if c["estado"] == "posible"]
+    return fila
 
 
 def _fila_broadcast(sn, e):
@@ -1110,6 +1133,7 @@ def revisar_red(red, autorizacion, buscar=None, buscar_web=False, comprobar_nube
                 f.update(en_linea=r.get("estado", ""), nube=r.get("nube", ""),
                          p2pwn=r.get("p2pwn", ""), rtsp_sin_clave=r.get("rtsp_sin_clave", ""),
                          telnet=r.get("telnet", ""))
+                sumar_datos_web(f, r)
     return sorted(filas.values(), key=lambda f: ipaddress.ip_address(f["ip"]))
 
 
@@ -1511,6 +1535,8 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
                 fila["rtsp_sin_clave"] = "SÍ"
             if r.get("telnet") == "ABIERTO":
                 fila["telnet"] = "ABIERTO"
+            # Por IP pública no hay firmware sin contraseña; por el túnel, a veces sí.
+            sumar_datos_web(fila, r)
     return fila
 
 
@@ -1580,7 +1606,10 @@ def hallazgos(fila):
                       + ": " + ", ".join(c["cve"] for c in afectados[:6])
                       + (" ..." if len(afectados) > 6 else ""))
     if posibles:
-        salida.append(f"{len(posibles)} CVE posibles (no se pudo fechar el firmware): "
+        salida.append(f"{len(posibles)} CVE posibles ("
+                      + ("su ficha no dice hasta qué versión afecta"
+                         if _ns()._fecha_build(fila.get("firmware")) else
+                         "no se pudo fechar el firmware") + "): "
                       + ", ".join(c["cve"] for c in posibles[:4])
                       + (" ..." if len(posibles) > 4 else ""))
     if fila.get("p2pwn") == "VULNERABLE":
@@ -1590,6 +1619,11 @@ def hallazgos(fila):
         salida.append("Da el VIDEO SIN CONTRASEÑA (RTSP)")
     if fila.get("telnet") == "ABIERTO":
         salida.append("TELNET ABIERTO (servicio de mantenimiento de fábrica)")
+    if fila.get("info_sin_clave"):
+        salida.append("Su web entrega SIN CONTRASEÑA su modelo, firmware y red interna "
+                      "(cualquiera sabe qué fallos tiene sin entrar)")
+    if abs(fila.get("desfase_hora") or 0) > _ns()._DESFASE_HORA_AVISO:
+        salida.append(_ns()._texto_desfase(fila["desfase_hora"]))
     if fila.get("origen") == "ip":
         return salida + _hallazgos_ip(fila)
     if fila.get("origen") == "serie":

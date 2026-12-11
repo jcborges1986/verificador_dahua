@@ -118,7 +118,9 @@ def texto_detalle(fila):
                                                    if fila.get("es_dahua") else ""), "gris"))
     datos = [x for x in (fila.get("modelo"), fila.get("firmware") and
                          f"firmware {fila['firmware']}", fila.get("estado_init"),
-                         fila.get("nube") and f"nube {fila['nube']}") if x]
+                         fila.get("nube") and f"nube {fila['nube']}",
+                         fila.get("ip_interna") and f"IP interna {fila['ip_interna']}",
+                         fila.get("mac") and f"MAC {fila['mac']}") if x]
     if datos:
         lineas.append(("  ·  ".join(datos), "gris"))
     estilo = {portable.CRITICO: "rojo", portable.AVISO: "ambar"}.get(portable.nivel(fila), "")
