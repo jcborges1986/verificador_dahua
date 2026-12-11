@@ -2,6 +2,7 @@
 logs\\dh-fwd en vez de borrarse (visto real 11/12/2026: no se pudo mirar por qué
 un túnel no abrió). Lo demás de la temporal se sigue borrando."""
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -15,6 +16,7 @@ import netsd  # noqa: E402
 class GuardarLogs(unittest.TestCase):
     def setUp(self):
         base = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, base, True)
         self.temporal = os.path.join(base, "tmp")
         self.destino = os.path.join(base, "logs", "dh-fwd")
         os.makedirs(self.temporal)
