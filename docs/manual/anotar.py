@@ -93,7 +93,7 @@ anotar("02_resultados_red.png", "resultados.png", [
 anotar("03_por_serie.png", "por_serie.png", [
     (1, z3["modo_serie"], "ni"), (2, z3["series"], "d"), (3, z3["cargar"], "d"),
     (4, datos(z3), "d"), (5, z3["autorizo"], "d"), (6, z3["comprobar"], "d"),
-    (7, z3["tabla"], "ni"),
+    (7, z3["tabla"], "ni"), (8, z3["detalle"], "ni"), (9, z3["revisar_ip"], "nd"),
 ])
 # 6. Por IP o dominio
 for k in ("nube", "tipicos"):

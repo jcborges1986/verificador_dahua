@@ -74,7 +74,10 @@ FILAS_RED = [
 ]
 SERIES = [
     {"sn": "5A01XYZPAZ00001", "estado": "en_linea", "nube": "easy4ip", "p2pwn": "VULNERABLE",
-     "rtsp_sin_clave": "SÍ", "telnet": "cerrado"},
+     "rtsp_sin_clave": "SÍ", "telnet": "cerrado", "ip_publica": "203.0.113.25",
+     "datos_web": {"modelo": "IPC-HFW2431S-S", "firmware": "2.460.0000000.2.R (build 2017-03-08)",
+                   "ip_interna": "192.168.1.64", "mac": "a0:bd:1d:00:00:01",
+                   "desfase_hora": 25, "info_sin_clave": True}},
     {"sn": "5B07XYZPAZ00007", "estado": "en_linea", "nube": "Dolink/DMSS",
      "p2pwn": "no vulnerable"},
     {"sn": "5C09XYZPAZ00009", "estado": "fuera_de_linea",
@@ -259,7 +262,7 @@ def paso3():
     v.update()
     z = zonas_comunes()
     z.update(series=caja(v.txt_series), cargar=caja(boton_con("📄 Cargar lista (.txt, .csv, .xlsx)…", v.marco_serie)),
-             comprobar=caja(v.btn_serie))
+             comprobar=caja(v.btn_serie), revisar_ip=caja(v.btn_revisar_ip))
     foto("03_por_serie", extra=z)
     v.after(300, paso_ip)
 

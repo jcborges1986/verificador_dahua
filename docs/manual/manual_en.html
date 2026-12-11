@@ -310,11 +310,30 @@ network answers the broadcast (it may be on the same cable), this is noted in th
   <tr><td><span class="n">4</span></td><td><b>Technician</b> (required), customer, site and who it is delivered to: the same details in the three modes.</td></tr>
   <tr><td><span class="n">5</span></td><td><b>AUTHORIZE</b>: checking by serial number opens the P2P tunnel to each device,
   wherever it is, so the owner's permission is also needed. It is cleared after each check.</td></tr>
-  <tr><td><span class="n">6</span></td><td><b>Check</b>: asks the easy4ip and Dolink/DMSS clouds whether the device is online and whether it opens P2P without a password; for those that do, whether they give video without a password and whether they have Telnet.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>Check</b>: asks the easy4ip and Dolink/DMSS clouds whether the device is online and whether it opens P2P without a password. For those that do, through that same tunnel: whether they give video without a password, whether they have Telnet and what their web gives away without a password (see below). One tunnel per device; it usually takes less than a minute.</td></tr>
   <tr><td><span class="n">7</span></td><td>Results with the traffic light. The CSV is saved in <code>reportes\en_linea_DATE.csv</code>.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Details of the selected device: what was learned about it and its findings.</td></tr>
+  <tr><td><span class="n">9</span></td><td><b>🌐 Check this IP</b>: if its public IP was seen, it passes it to <b>By IP</b> to see which ports it has open to the Internet. It asks for AUTHORIZE again: the permission must also cover that IP.</td></tr>
 </table>
-<div class="nota">By serial number <b>the firmware is not known</b>, so vulnerabilities (CVEs) do not appear here.
-To see them: check from the local network, or do the full audit with password.</div>
+<h3>What is seen of a device that opens P2P without a password</h3>
+<p>Only what the device gives to anyone is looked at, without trying passwords or changing anything:</p>
+<ul>
+  <li><b>Model and firmware</b> (with its build date), if its web gives them without a password (old firmwares). With them come its <b>CVEs</b>; the finding "Its web interface gives out its model, firmware and internal network WITHOUT A PASSWORD" warns that anyone can know its flaws without logging in.</li>
+  <li><b>Internal IP and MAC</b> of the device on the client's network.</li>
+  <li><b>Clock offset</b> of the device: above 2 minutes there is a warning (recordings would have the wrong time).</li>
+  <li><b>Public IP</b> it connects to the Internet from. It may change (many connections have a dynamic IP): if it is going to be checked "By IP", do it soon.</li>
+</ul>
+<div class="nota">If the device does not open P2P without a password, or its web asks for it for everything, <b>the firmware is not known</b>
+and vulnerabilities (CVEs) do not appear. To see them: check from the local network, or do the full audit with password.</div>
+<h3>Reliable results: do not repeat back to back</h3>
+<p>If a test (P2P, video or Telnet) does not answer, it is repeated once by itself before giving "no verdict".
+But <b>many back-to-back checks of the same device</b> make them answer "requires password" for a while even when
+they are vulnerable. That is why:</p>
+<ul>
+  <li>If a serial number was already checked <b>2 or more times in the last 15 minutes</b>, there is a warning asking whether to test anyway. It is best to wait a few minutes.</li>
+  <li><b>VULNERABLE is always certain</b>: it only appears if data passes through the tunnel without a password.</li>
+  <li>If a device gave VULNERABLE in the <b>last 7 days</b> and now answers "requires password", it still shows as VULNERABLE, with a warning: it may be that temporary block (or it may have been fixed). Repeat later.</li>
+</ul>
 </div>
 
 <!-- 10 -->
@@ -394,10 +413,11 @@ in the middle, it asks first.</p>
 <table>
   <tr><th style="width:42%">File (inside the portable)</th><th>Contents</th></tr>
   <tr><td><code>reportes\verificacion_red_DATE.csv</code></td><td>Network check: one device per row with IP, serial, model, firmware, initialization state, ports, CVEs (all, exploited and possible), P2P, video, Telnet, findings and <b>who authorized, which network and when</b>.</td></tr>
-  <tr><td><code>reportes\en_linea_DATE.csv</code></td><td>Check by serial number, with <b>who authorized and when</b>.</td></tr>
+  <tr><td><code>reportes\en_linea_DATE.csv</code></td><td>Check by serial number: status, P2P, video, Telnet, model, firmware, internal IP, MAC, clock offset, public IP, warnings and <b>who authorized and when</b>.</td></tr>
   <tr><td><code>reportes\verificacion_ip_DATE.csv</code></td><td>Check by IP or domain: IP type, ports, serial, findings and <b>who authorized and when</b>.</td></tr>
   <tr><td><code>reportes\CLIENT_DEVICE_DATE\</code></td><td>Full audit: one folder per device with the report and its annexes (listed on the next page).</td></tr>
   <tr><td><code>logs\</code></td><td>Technical log, to look into failures.</td></tr>
+  <tr><td><code>historial_p2p.json</code></td><td>When each serial number was checked and when it gave VULNERABLE (for the warnings above). Next to the program, outside <code>reportes</code>.</td></tr>
 </table>
 <p>«Inside the portable» means: next to the single-file .exe, or inside the portable's folder.
 Nothing is left on the PC where it runs. If it was installed on the PC, in <code>Documents\Verificador Dahua</code>.
@@ -444,6 +464,7 @@ open channels or leave them on other people's PCs.</div>
   <tr><td>The NetSDK could not be downloaded</td><td>Internet access to Dahua's website is needed. If the network blocks it, download it on another PC and copy its <code>dll</code> folder next to the program.</td></tr>
   <tr><td>«Could not talk to Dahua's clouds»</td><td>Check that there is Internet and that the network allows outgoing UDP to port 8800 (corporate networks with a proxy or filtering often block it). Also check that the PC's <b>date and time</b> are correct.</td></tr>
   <tr><td>P2P «no verdict» or a grey device</td><td>The tunnel did not answer in time: try again. If <b>SmartPSS</b> (or another program that uses Dahua's P2P) is open on that PC, close it and wait about 3-5 minutes before trying again.</td></tr>
+  <tr><td>A device that was VULNERABLE shows "not vulnerable", or all of them say "requires password" at once</td><td>It is almost always a temporary block caused by checking them many times back to back. Wait a good while (half an hour or more) and repeat only once. If it gave VULNERABLE in the last 7 days, the program already keeps it as VULNERABLE with a warning.</td></tr>
   <tr><td>Windows or the antivirus blocks it when opening</td><td>The program is not signed: allow it in the antivirus or use «More info &rarr; Run anyway».</td></tr>
   <tr><td>By IP says «not conclusive» or «proxy»</td><td>A proxy or filter on the network you are checking from answers instead of the device. Try again from another connection (for example, sharing a mobile phone's Internet).</td></tr>
   <tr><td>The full audit does not connect</td><td>Check the user and password, and the IP or port. The exact reason is in the Log.</td></tr>

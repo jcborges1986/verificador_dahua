@@ -310,11 +310,30 @@ con una IP de otra red (puede estar en el mismo cable), se avisa en el registro 
   <tr><td><span class="n">4</span></td><td><b>Técnico</b> (obligatorio), cliente, sitio y a quién se entrega: los mismos datos de los tres modos.</td></tr>
   <tr><td><span class="n">5</span></td><td><b>AUTORIZO</b>: comprobar por número de serie abre el túnel P2P hacia cada equipo,
   esté donde esté, así que también hace falta el permiso de su dueño. Se borra después de cada comprobación.</td></tr>
-  <tr><td><span class="n">6</span></td><td><b>Comprobar</b>: pregunta a las nubes easy4ip y Dolink/DMSS si el equipo está en línea y si abre el P2P sin contraseña; a los que lo abren, si dan el video sin contraseña y si tienen Telnet.</td></tr>
+  <tr><td><span class="n">6</span></td><td><b>Comprobar</b>: pregunta a las nubes easy4ip y Dolink/DMSS si el equipo está en línea y si abre el P2P sin contraseña. A los que lo abren, por ese mismo túnel: si dan el video sin contraseña, si tienen Telnet y qué entrega su web sin contraseña (ver abajo). Un solo túnel por equipo; suele tardar menos de un minuto.</td></tr>
   <tr><td><span class="n">7</span></td><td>Resultados con el semáforo. El CSV queda en <code>reportes\en_linea_FECHA.csv</code>.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Detalle del equipo elegido: lo que se supo de él y sus hallazgos.</td></tr>
+  <tr><td><span class="n">9</span></td><td><b>🌐 Revisar esta IP</b>: si se vio su IP pública, la pasa a <b>Por IP</b> para ver qué puertos tiene abiertos a Internet. Vuelve a pedir AUTORIZO: el permiso tiene que cubrir también esa IP.</td></tr>
 </table>
-<div class="nota">Por número de serie <b>no se conoce el firmware</b>, así que aquí no salen las vulnerabilidades (CVE).
-Para verlas: revisar desde la red local, o hacer la auditoría completa con contraseña.</div>
+<h3>Qué se ve de un equipo que abre el P2P sin contraseña</h3>
+<p>Solo se mira lo que el equipo entrega a cualquiera, sin probar contraseñas ni cambiar nada:</p>
+<ul>
+  <li><b>Modelo y firmware</b> (con su fecha de compilación), si su web los da sin contraseña (firmwares antiguos). Con ellos salen sus <b>CVE</b>; el hallazgo «Su web entrega SIN CONTRASEÑA su modelo, firmware y red interna» avisa de que cualquiera puede saber qué fallos tiene sin entrar.</li>
+  <li><b>IP interna y MAC</b> del equipo en la red del cliente.</li>
+  <li><b>Desfase de la hora</b> del equipo: si pasa de 2 minutos, se avisa (las grabaciones quedarían con la hora mal).</li>
+  <li><b>IP pública</b> desde la que se conecta a Internet. Puede cambiar (muchas conexiones tienen IP dinámica): si se va a revisar «Por IP», hacerlo pronto.</li>
+</ul>
+<div class="nota">Si el equipo no abre el P2P sin contraseña, o su web lo pide todo, <b>no se conoce el firmware</b> y no salen las
+vulnerabilidades (CVE). Para verlas: revisar desde la red local, o hacer la auditoría completa con contraseña.</div>
+<h3>Resultados fiables: no repetir seguido</h3>
+<p>Si una prueba (P2P, video o Telnet) no contesta, se repite sola una vez antes de dar «sin veredicto».
+Pero <b>muchas comprobaciones seguidas del mismo equipo</b> hacen que contesten «exige contraseña» un rato aunque
+sean vulnerables. Por eso:</p>
+<ul>
+  <li>Si un número de serie ya se comprobó <b>2 veces o más en los últimos 15 minutos</b>, se avisa y se pregunta si probar igualmente. Lo mejor es esperar unos minutos.</li>
+  <li><b>VULNERABLE es siempre seguro</b>: solo sale si pasan datos por el túnel sin contraseña.</li>
+  <li>Si un equipo dio VULNERABLE en los <b>últimos 7 días</b> y ahora contesta «exige contraseña», sigue saliendo VULNERABLE, con un aviso: puede ser ese bloqueo temporal (o que lo hayan arreglado). Repetir más tarde.</li>
+</ul>
 </div>
 
 <!-- 10 -->
@@ -394,10 +413,11 @@ en medio, pregunta antes.</p>
 <table>
   <tr><th style="width:42%">Archivo (dentro del portable)</th><th>Contenido</th></tr>
   <tr><td><code>reportes\verificacion_red_FECHA.csv</code></td><td>Revisión de la red: un equipo por fila con IP, serie, modelo, firmware, estado de inicialización, puertos, CVE (todas, explotadas y posibles), P2P, video, Telnet, hallazgos y <b>quién autorizó, qué red y cuándo</b>.</td></tr>
-  <tr><td><code>reportes\en_linea_FECHA.csv</code></td><td>Comprobación por número de serie, con <b>quién autorizó y cuándo</b>.</td></tr>
+  <tr><td><code>reportes\en_linea_FECHA.csv</code></td><td>Comprobación por número de serie: estado, P2P, video, Telnet, modelo, firmware, IP interna, MAC, desfase de la hora, IP pública, avisos y <b>quién autorizó y cuándo</b>.</td></tr>
   <tr><td><code>reportes\verificacion_ip_FECHA.csv</code></td><td>Comprobación por IP o dominio: tipo de IP, puertos, serie, hallazgos y <b>quién autorizó y cuándo</b>.</td></tr>
   <tr><td><code>reportes\CLIENTE_EQUIPO_FECHA\</code></td><td>Auditoría completa: una carpeta por equipo con el informe y sus anexos (lista en la página siguiente).</td></tr>
   <tr><td><code>logs\</code></td><td>Registro técnico, para revisar fallos.</td></tr>
+  <tr><td><code>historial_p2p.json</code></td><td>Cuándo se comprobó cada número de serie y cuándo dio VULNERABLE (para los avisos de arriba). Junto al programa, fuera de <code>reportes</code>.</td></tr>
 </table>
 <p>«Dentro del portable» quiere decir: junto al .exe de un solo archivo, o dentro de la carpeta del
 portable. Nada queda en el PC donde se ejecuta. Si se instaló en el PC, en <code>Documentos\Verificador Dahua</code>.
@@ -444,6 +464,7 @@ canales abiertos ni los dejes en PCs ajenos.</div>
   <tr><td>No se pudo descargar el NetSDK</td><td>Hace falta Internet hacia la web de Dahua. Si la red lo bloquea, descargarlo en otro PC y copiar su carpeta <code>dll</code> junto al programa.</td></tr>
   <tr><td>«No se pudo hablar con las nubes de Dahua»</td><td>Revisar que haya Internet y que la red deja salir UDP al puerto 8800 (redes corporativas con proxy o filtrado suelen bloquearlo). Comprobar también que la <b>fecha y hora del PC</b> sean correctas.</td></tr>
   <tr><td>P2P «sin veredicto» o equipo gris</td><td>El túnel no respondió a tiempo: repetir. Si en ese PC está abierto <b>SmartPSS</b> (u otro programa que use el P2P de Dahua), cerrarlo y esperar unos 3-5 minutos antes de repetir.</td></tr>
+  <tr><td>Un equipo que era VULNERABLE sale «no vulnerable», o todos dicen «exige contraseña» a la vez</td><td>Casi siempre es un bloqueo temporal por comprobarlos muchas veces seguidas. Esperar un buen rato (media hora o más) y repetir una sola vez. Si dio VULNERABLE en los últimos 7 días, el programa ya lo mantiene como VULNERABLE con un aviso.</td></tr>
   <tr><td>Windows o el antivirus lo bloquean al abrir</td><td>El programa no está firmado: permitirlo en el antivirus o en «Más información &rarr; Ejecutar de todas formas».</td></tr>
   <tr><td>Por IP sale «no concluyente» o «proxy»</td><td>Un proxy o filtro de la red desde la que se comprueba contesta en lugar del equipo. Repetir desde otra conexión (por ejemplo, compartiendo Internet del móvil).</td></tr>
   <tr><td>La auditoría completa no conecta</td><td>Revisar usuario y contraseña, y la IP o el puerto. El motivo exacto está en el Registro.</td></tr>
