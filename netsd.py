@@ -15330,14 +15330,30 @@ def _telnet_responde(puerto_local, espera=10.0):
     return "ABIERTO"
 
 
+def _rtsp_con_veredicto(texto):
+    """¿Dice algo la prueba RTSP? «SIN PEDIR CREDENCIALES» (video sin clave) o un 401
+    (pide contraseña). Lo mismo que lee comprobar_seriales_nube."""
+    texto = str(texto or "")
+    return "SIN PEDIR CREDENCIALES" in texto or "401" in texto
+
+
 def _servicios_sin_clave(exe, serial, perfil, puerto_rtsp=None):
     """Para un equipo VULNERABLE a p2pwn: ¿da el video RTSP sin contraseña y
     tiene Telnet abierto? Un DESCRIBE anónimo y una lectura del puerto 23; no
     se prueba ninguna contraseña. Devuelve {'rtsp': texto|None, 'telnet': ...}."""
     puerto_rtsp = int(puerto_rtsp or 554)
-    rtsp = _por_tunel_sin_clave(
-        exe, serial, perfil, puerto_rtsp,
-        lambda pl: _verificar_rtsp_sin_auth("127.0.0.1", pl, timeout=10.0))
+    rtsp = None
+    for n in range(2):
+        # Sin veredicto (ni video ni 401) se repite una vez: visto real 11/12/2026, el
+        # túnel abrió en directo pero el RTSP no contestó en 10 s; por la mañana, 401.
+        if n:
+            log.info("Video sin clave de %s sin veredicto: se repite", serial)
+            time.sleep(_PAUSA_REINTENTO_P2P)
+        rtsp = _por_tunel_sin_clave(
+            exe, serial, perfil, puerto_rtsp,
+            lambda pl: _verificar_rtsp_sin_auth("127.0.0.1", pl, timeout=10.0))
+        if _rtsp_con_veredicto(rtsp):
+            break
     telnet = _por_tunel_sin_clave(exe, serial, perfil, 23, _telnet_responde)
     return {"rtsp": rtsp, "telnet": telnet}
 
@@ -17849,8 +17865,9 @@ def comprobar_seriales_nube(seriales):
             with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(abiertos))) as hilos:
                 for r, extra in zip(abiertos, hilos.map(_extra, abiertos)):
                     rtsp, telnet = extra.get("rtsp") or "", extra.get("telnet")
-                    r["rtsp_sin_clave"] = ("SÍ" if "SIN PEDIR CREDENCIALES" in rtsp
-                                           else "no" if "401" in rtsp else "sin veredicto")
+                    r["rtsp_sin_clave"] = ("sin veredicto" if not _rtsp_con_veredicto(rtsp)
+                                           else "SÍ" if "SIN PEDIR CREDENCIALES" in rtsp
+                                           else "no")
                     r["telnet"] = {"ABIERTO": "ABIERTO", "cerrado": "cerrado"}.get(
                         telnet, "sin veredicto")
                     if extra.get("ip_publica"):
