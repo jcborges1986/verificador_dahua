@@ -15117,8 +15117,30 @@ def _contesta_por_tunel(puerto_local, protocolo, espera=8.0):
     return datos.startswith(esperado)
 
 
+_PAUSA_REINTENTO_P2P = 5.0   # tras cerrar un túnel el equipo queda ocupado unos segundos
+
+
 def _p2p_acepta_sin_clave(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
-                          puertos=None):
+                          puertos=None, intentos=2):
+    """Como _p2p_acepta_sin_clave_una_vez, pero si queda sin veredicto (None) se
+    repite sola hasta 'intentos' veces en total (pedido 11/12/2026: visto real
+    ese día, dh-fwd se quedó parado al arrancar y la misma cámara dio VULNERABLE
+    al repetir). Un «SÍ» o un «No» no se repiten."""
+    if puertos is None:
+        puertos = _puertos_web_nube(serial)
+    for n in range(max(1, intentos)):
+        if n:
+            log.info("Prueba de túnel sin clave de %s sin veredicto: se repite (%d de %d)",
+                     serial, n + 1, intentos)
+            time.sleep(_PAUSA_REINTENTO_P2P)
+        r = _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto, espera, puertos)
+        if r is not None:
+            return r
+    return None
+
+
+def _p2p_acepta_sin_clave_una_vez(exe, serial, perfil, puerto_remoto=37777, espera=30.0,
+                                  puertos=None):
     """¿El equipo deja abrir el túnel P2P sin su contraseña? En firmwares
     viejos, con solo el número de serie cualquiera llega a sus puertos por la
     nube de Dahua (lo que aprovecha p2pwn); los nuevos contestan "p2p-channel
@@ -17613,7 +17635,7 @@ def comprobar_seriales_nube(seriales):
     exe = exe or (_ruta_dhfwd() if vivos else None)
     if vivos and exe:
         print(f"[i] Compruebo si {len(vivos)} equipo(s) abren el túnel P2P sin contraseña "
-              f"(el fallo que aprovecha p2pwn; hasta 30 s)...")
+              f"(el fallo que aprovecha p2pwn; hasta 30 s, y otros 30 si no contesta)...")
 
         def _p2pwn(r):
             perfil = "smartpss" if r.get("nube") == "easy4ip" else "dmss"

@@ -34,6 +34,7 @@ def _probar(salida, contesta):
             mock.patch.object(netsd, "_matar"), \
             mock.patch.object(netsd, "_carpeta_trabajo_dhfwd", return_value=None), \
             mock.patch.object(netsd, "_ESPERA_DATOS_TUNEL", 0.5), \
+            mock.patch.object(netsd, "_PAUSA_REINTENTO_P2P", 0), \
             mock.patch.object(netsd.time, "sleep"), \
             mock.patch.object(netsd, "_contesta_por_tunel", side_effect=contesta) as c, \
             mock.patch.object(netsd, "_puertos_web_nube") as nube:
@@ -91,6 +92,37 @@ class Veredicto(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--type") + 1], "0")
         remotos = cmd[cmd.index("--port") + 1].split(":")[1]
         self.assertEqual(remotos, "37777,8080,554")
+
+
+class Reintento(unittest.TestCase):
+    """Sin veredicto se repite una vez (pedido 11/12/2026); SÍ o No, no."""
+    def _con(self, resultados):
+        llamadas = []
+
+        def una_vez(*a, **k):
+            llamadas.append(a)
+            return resultados[len(llamadas) - 1]
+        with mock.patch.object(netsd, "_p2p_acepta_sin_clave_una_vez", side_effect=una_vez), \
+                mock.patch.object(netsd.time, "sleep") as pausa, \
+                mock.patch.object(netsd, "_puertos_web_nube", return_value=PUERTOS) as nube:
+            r = netsd._p2p_acepta_sin_clave("dh-fwd.exe", SERIAL, "smartpss", 37777)
+        nube.assert_called_once_with(SERIAL)   # los puertos se piden una vez, no por intento
+        return r, len(llamadas), pausa
+
+    def test_sin_veredicto_y_luego_si(self):
+        r, n, pausa = self._con([None, "SÍ: contestó su web"])
+        self.assertEqual((r, n), ("SÍ: contestó su web", 2))
+        pausa.assert_called_once_with(netsd._PAUSA_REINTENTO_P2P)
+
+    def test_dos_veces_sin_veredicto(self):
+        r, n, _p = self._con([None, None])
+        self.assertEqual((r, n), (None, 2))
+
+    def test_si_o_no_no_se_repiten(self):
+        for primero in ("SÍ: x", "No: el equipo exige su contraseña"):
+            r, n, pausa = self._con([primero])
+            self.assertEqual((r, n), (primero, 1))
+            pausa.assert_not_called()
 
 
 class Contesta(unittest.TestCase):

@@ -2252,7 +2252,7 @@
 "equipo y uno consolidado (lote_fecha). Si no se pasa la contraseña, se toma": "device and one consolidated (batch_date). If the password is not given, it is taken",
 "equipo(s)": "device(s)",
 "equipo(s) (": "device(s) (",
-"equipo(s) abren el túnel P2P sin contraseña (el fallo que aprovecha p2pwn; hasta 30 s)...": "device(s) open the P2P tunnel without a password (the flaw p2pwn exploits; up to 30 s)...",
+"equipo(s) abren el túnel P2P sin contraseña (el fallo que aprovecha p2pwn; hasta 30 s, y otros 30 si no contesta)...": "device(s) open the P2P tunnel without a password (the flaw p2pwn exploits; up to 30 s, and another 30 if it does not answer)...",
 "equipo(s) auditado(s)": "device(s) audited",
 "equipo(s) con usuario/contraseña propios en el Excel.": "device(s) with their own username/password in the Excel.",
 "equipo(s) contestaron al broadcast con una IP fuera de": "device(s) answered the broadcast with an IP outside",
