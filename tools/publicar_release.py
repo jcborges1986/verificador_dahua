@@ -233,6 +233,9 @@ def notas_actualizadas(texto, datos, res_exe, res_zip):
     """Las notas de la Release anterior con los nombres, las huellas y VirusTotal al día.
     Error si el texto no tiene la forma esperada (para no publicar notas a medias)."""
     raiz = datos["nombre"]
+    if res_exe.get("microsoft") or res_zip.get("microsoft"):
+        # Las notas dicen que Microsoft Defender no lo marca: no se pueden dejar así.
+        raise Error("Microsoft Defender lo detecta: las notas dirían lo contrario.")
 
     def una(patron, nuevo, flags=0):
         nonlocal texto

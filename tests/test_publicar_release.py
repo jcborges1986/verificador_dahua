@@ -169,6 +169,13 @@ class Notas(unittest.TestCase):
         t2 = pr.notas_actualizadas(t, datos, exe, zip_)
         self.assertEqual(t2.count("Análisis de VirusTotal:"), 1)
 
+    def test_con_defender_no_hay_notas(self):
+        with self.assertRaisesRegex(pr.Error, "Microsoft Defender"):
+            pr.notas_actualizadas(NOTAS, {"nombre": NOMBRE, "sha_exe": "e" * 64,
+                                          "sha_zip": "f" * 64},
+                                  pr.resumen(resultados(1, microsoft=True)),
+                                  pr.resumen(resultados(0)))
+
     def test_forma_inesperada(self):
         with self.assertRaisesRegex(pr.Error, "revísalas a mano"):
             pr.notas_actualizadas("otra cosa", {"nombre": NOMBRE, "sha_exe": "e" * 64,
