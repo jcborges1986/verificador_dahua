@@ -62,7 +62,10 @@ class EnElResultado(unittest.TestCase):
         fila = self._revisar(PROPIA)
         self.assertTrue(fila["ip_de_esta_red"])
         h = portable.hallazgos(fila)
-        self.assertTrue(h[0].startswith("Resultado NO FIABLE"))
+        self.assertTrue(h[0].startswith("Resultado NO FIABLE (no es un fallo del equipo)"))
+        self.assertIn("desde dentro de casa", h[0])      # el porqué, en palabras llanas
+        detalle = [t for t, _e in vp.texto_detalle(fila)]
+        self.assertTrue(detalle[1].startswith("IP pública de la red de este PC: desde aquí NO"))
         fila["responde"] = True
         self.assertEqual(portable.nivel(fila), portable.AVISO)
 

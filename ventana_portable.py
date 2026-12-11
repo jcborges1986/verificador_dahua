@@ -114,7 +114,9 @@ def texto_detalle(fila):
                         if x) or "Equipo"
     lineas = [(titulo, "titulo")]
     if fila.get("origen") == "ip" and fila.get("ip"):
-        lineas.append((("IP pública: lo que se ve desde internet" if fila.get("ip_publica")
+        lineas.append((("IP pública de la red de este PC: desde aquí NO se ve lo que ve "
+                        "internet" if fila.get("ip_de_esta_red") else
+                        "IP pública: lo que se ve desde internet" if fila.get("ip_publica")
                         else "IP de red local") + (f"  ·  {fila['es_dahua']}"
                                                    if fila.get("es_dahua") else ""), "gris"))
     datos = [x for x in (fila.get("modelo"), fila.get("firmware") and

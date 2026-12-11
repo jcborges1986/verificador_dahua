@@ -3036,11 +3036,12 @@
 "¿Probar igualmente (s/n, por defecto n)?": "Test anyway (y/n, default n)?",
 "¿Probar igualmente?": "Test anyway?",
 ". Para ver qué puertos tiene abiertos a Internet: «🌐 Revisar su IP pública».": ". To see which ports it has open to the Internet: «🌐 Check its public IP».",
-": es la IP pública de la red desde la que compruebas. Desde dentro, el router contesta por su cuenta y el resultado no es lo que ve Internet (puede salir todo cerrado aunque esté abierto, o la web del propio router). Para que valga, compruébala desde otra conexión, p. ej. compartiendo los datos del móvil.": ": it is the public IP of the network you are checking from. From inside, the router answers by itself and the result is not what the Internet sees (everything may look closed even if it is open, or you may get the router's own web page). For a valid result, check it from another connection, e.g. sharing your phone's mobile data.",
 "Revisar su IP pública": "Check its public IP",
 "🌐 Revisar su IP pública": "🌐 Check its public IP",
 "es la IP pública con la que este equipo sale a Internet (no su IP de la red local, que ya se revisó). Queda en «Por IP»: si el permiso del cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.": "is the public IP this device uses to reach the Internet (not its local network IP, which was already checked). It is left in «By IP»: if the client's permission covers that IP, type AUTHORIZE and press the blue button.",
 "¿Comprobar igualmente (s/n, por defecto n)?": "Check anyway (y/n, default n)?",
 "¿Comprobar igualmente?": "Check anyway?",
-"Resultado NO FIABLE:": "UNRELIABLE result:"
+": es la IP pública de la misma red en la que está este PC. Comprobarla desde aquí es como mirar desde dentro de casa si la puerta de la calle está abierta: contesta el router de esta red por dentro, no lo que vería alguien desde Internet. Puede salir todo cerrado aunque esté abierto, o abierta la página del router en lugar de la del equipo. Para saber cómo se ve de verdad, repite la comprobación desde otra conexión, por ejemplo conectando este PC a los datos del móvil.": ": it is the public IP of the same network this PC is on. Checking it from here is like looking from inside the house to see whether the front door is open: the router of this network answers from the inside, not what someone on the Internet would see. Everything may look closed even if it is open, or the router's page may show up instead of the device's. To know how it really looks, repeat the check from another connection, for example by connecting this PC to your phone's mobile data.",
+"Resultado NO FIABLE (no es un fallo del equipo):": "UNRELIABLE result (not a fault of the device):",
+"IP pública de la red de este PC: desde aquí NO se ve lo que ve internet": "Public IP of this PC's network: from here you do NOT see what the internet sees"
 }

@@ -1497,10 +1497,12 @@ def ips_de_esta_red(hosts):
 def texto_ip_de_esta_red(lista):
     """El aviso de ips_de_esta_red. Desde dentro de la red, el router contesta él mismo
     a su IP pública («NAT loopback»): no es lo que ve alguien desde Internet."""
-    return (f"{', '.join(lista)}: es la IP pública de la red desde la que compruebas. Desde "
-            "dentro, el router contesta por su cuenta y el resultado no es lo que ve Internet "
-            "(puede salir todo cerrado aunque esté abierto, o la web del propio router). Para "
-            "que valga, compruébala desde otra conexión, p. ej. compartiendo los datos del "
+    return (f"{', '.join(lista)}: es la IP pública de la misma red en la que está este PC. "
+            "Comprobarla desde aquí es como mirar desde dentro de casa si la puerta de la calle "
+            "está abierta: contesta el router de esta red por dentro, no lo que vería alguien "
+            "desde Internet. Puede salir todo cerrado aunque esté abierto, o abierta la página "
+            "del router en lugar de la del equipo. Para saber cómo se ve de verdad, repite la "
+            "comprobación desde otra conexión, por ejemplo conectando este PC a los datos del "
             "móvil.")
 
 
@@ -1634,8 +1636,8 @@ def revisar_ips(objetivos, autorizacion, comprobar_nube=True, sdk_manager=None, 
 def _hallazgos_ip(fila):
     salida = []
     if fila.get("ip_de_esta_red"):
-        salida.append("Resultado NO FIABLE: " + texto_ip_de_esta_red([fila.get("host")
-                                                                      or fila["ip"]]))
+        salida.append("Resultado NO FIABLE (no es un fallo del equipo): "
+                      + texto_ip_de_esta_red([fila.get("host") or fila["ip"]]))
     if not fila.get("responde"):
         salida.append(f"No se pudo comprobar: {fila['detalle']}" if fila.get("detalle") else
                       "No responde en ninguno de los puertos probados (apagado, filtrado o "
