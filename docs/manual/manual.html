@@ -316,7 +316,7 @@ con una IP de otra red (puede estar en el mismo cable), se avisa en el registro 
   <tr><td><span class="n">6</span></td><td><b>Comprobar</b>: pregunta a las nubes easy4ip y Dolink/DMSS si el equipo está en línea y si abre el P2P sin contraseña. A los que lo abren, por ese mismo túnel: si dan el video sin contraseña, si tienen Telnet y qué entrega su web sin contraseña (ver abajo). Un solo túnel por equipo; suele tardar menos de un minuto.</td></tr>
   <tr><td><span class="n">7</span></td><td>Resultados con el semáforo. El CSV queda en <code>reportes\en_linea_FECHA.csv</code>.</td></tr>
   <tr><td><span class="n">8</span></td><td>Detalle del equipo elegido: lo que se supo de él y sus hallazgos.</td></tr>
-  <tr><td><span class="n">9</span></td><td><b>🌐 Revisar esta IP</b>: si se vio su IP pública, la pasa a <b>Por IP</b> para ver qué puertos tiene abiertos a Internet. Vuelve a pedir AUTORIZO: el permiso tiene que cubrir también esa IP.</td></tr>
+  <tr><td><span class="n">9</span></td><td><b>🌐 Revisar su IP pública</b>: si se vio la IP pública con la que el equipo sale a Internet (no su IP de la red local), la pasa a <b>Por IP</b> para ver qué puertos tiene abiertos a Internet. Vuelve a pedir AUTORIZO: el permiso tiene que cubrir también esa IP. Si es la IP pública de <b>tu propia red</b> (por ejemplo, revisando la red local del cliente desde dentro), avisa: desde dentro el router contesta por su cuenta y el resultado no vale; hay que comprobarla desde otra conexión, como los datos del móvil.</td></tr>
 </table>
 <h3>Qué se ve de un equipo que abre el P2P sin contraseña</h3>
 <p>Solo se mira lo que el equipo entrega a cualquiera, sin probar contraseñas ni cambiar nada:</p>
@@ -470,6 +470,7 @@ canales abiertos ni los dejes en PCs ajenos.</div>
   <tr><td>Un equipo que era VULNERABLE sale «no vulnerable», o todos dicen «exige contraseña» a la vez</td><td>Casi siempre es un bloqueo temporal por comprobarlos muchas veces seguidas. Esperar un buen rato (media hora o más) y repetir una sola vez. Si dio VULNERABLE en los últimos 7 días, el programa ya lo mantiene como VULNERABLE con un aviso.</td></tr>
   <tr><td>Windows o el antivirus lo bloquean al abrir</td><td>El programa no está firmado: permitirlo en el antivirus o en «Más información &rarr; Ejecutar de todas formas».</td></tr>
   <tr><td>Por IP sale «no concluyente» o «proxy»</td><td>Un proxy o filtro de la red desde la que se comprueba contesta en lugar del equipo. Repetir desde otra conexión (por ejemplo, compartiendo Internet del móvil).</td></tr>
+  <tr><td>Por IP sale «Resultado NO FIABLE»</td><td>Se comprobó la IP pública de la misma red desde la que trabajas: el router contesta por dentro y no se ve lo que ve Internet. Repetir desde otra conexión (por ejemplo, compartiendo los datos del móvil).</td></tr>
   <tr><td>La auditoría completa no conecta</td><td>Revisar usuario y contraseña, y la IP o el puerto. El motivo exacto está en el Registro.</td></tr>
   <tr><td>La lista de CVE es antigua</td><td>Botón <b>Actualizar CVE</b> (con Internet), o pedir una versión más reciente del verificador.</td></tr>
   <tr><td>El .exe tarda en abrir</td><td>Es normal: cada vez descomprime el programa (unos segundos, más en un USB lento). Para que abra al momento, usar «Instalar en este PC» o la versión en carpeta.</td></tr>

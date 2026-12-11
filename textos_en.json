@@ -3034,5 +3034,13 @@
 "min. Con pruebas seguidas los equipos pueden contestar «exige contraseña» un rato aunque sean vulnerables: un «no vulnerable» ahora no es seguro.": "min. With back-to-back tests, devices may answer \"requires password\" for a while even when they are vulnerable: a \"not vulnerable\" now is not certain.",
 "min: con pruebas seguidas un equipo vulnerable puede contestar «exige contraseña» un rato. Para estar seguro, repetir más tarde": "min: with back-to-back tests a vulnerable device may answer \"requires password\" for a while. To be sure, repeat later",
 "¿Probar igualmente (s/n, por defecto n)?": "Test anyway (y/n, default n)?",
-"¿Probar igualmente?": "Test anyway?"
+"¿Probar igualmente?": "Test anyway?",
+". Para ver qué puertos tiene abiertos a Internet: «🌐 Revisar su IP pública».": ". To see which ports it has open to the Internet: «🌐 Check its public IP».",
+": es la IP pública de la red desde la que compruebas. Desde dentro, el router contesta por su cuenta y el resultado no es lo que ve Internet (puede salir todo cerrado aunque esté abierto, o la web del propio router). Para que valga, compruébala desde otra conexión, p. ej. compartiendo los datos del móvil.": ": it is the public IP of the network you are checking from. From inside, the router answers by itself and the result is not what the Internet sees (everything may look closed even if it is open, or you may get the router's own web page). For a valid result, check it from another connection, e.g. sharing your phone's mobile data.",
+"Revisar su IP pública": "Check its public IP",
+"🌐 Revisar su IP pública": "🌐 Check its public IP",
+"es la IP pública con la que este equipo sale a Internet (no su IP de la red local, que ya se revisó). Queda en «Por IP»: si el permiso del cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.": "is the public IP this device uses to reach the Internet (not its local network IP, which was already checked). It is left in «By IP»: if the client's permission covers that IP, type AUTHORIZE and press the blue button.",
+"¿Comprobar igualmente (s/n, por defecto n)?": "Check anyway (y/n, default n)?",
+"¿Comprobar igualmente?": "Check anyway?",
+"Resultado NO FIABLE:": "UNRELIABLE result:"
 }

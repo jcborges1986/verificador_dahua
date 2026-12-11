@@ -135,7 +135,7 @@ def texto_detalle(fila):
         lineas.append(("Puertos: " + fila["puertos"], "gris"))
     if fila.get("ip_publica_p2p") and fila.get("origen") != "ip":
         lineas.append((f"IP pública (vista por el P2P): {fila['ip_publica_p2p']}. Para ver qué "
-                       f"puertos tiene abiertos a Internet: «🌐 Revisar esta IP».", "gris"))
+                       f"puertos tiene abiertos a Internet: «🌐 Revisar su IP pública».", "gris"))
     cves = (fila.get("cve_afectado") or []) + (fila.get("cve_posible") or [])
     if cves:
         lineas.append(("Vulnerabilidades:", "negrita"))
@@ -535,7 +535,8 @@ class VentanaPortable(tk.Tk):
             botones, "🔐 Auditoría completa de este equipo",
             lambda: self.auditoria_completa(self._filas_elegidas()))
         self.btn_completa_fila.pack(side="left")
-        self.btn_revisar_ip = self._boton(botones, "🌐 Revisar esta IP", self.revisar_ip_de_fila)
+        self.btn_revisar_ip = self._boton(botones, "🌐 Revisar su IP pública",
+                                          self.revisar_ip_de_fila)
         self.btn_revisar_ip.pack(side="left", padx=(6, 0))
         self.btn_revisar_ip.configure(state="disabled")
         self._boton(botones, "📋 Copiar", self.copiar_detalle).pack(side="left", padx=6)
@@ -631,9 +632,10 @@ class VentanaPortable(tk.Tk):
             self._escribir_detalle(texto_detalle(fila))
 
     def revisar_ip_de_fila(self):
-        """«🌐 Revisar esta IP» (pedido 11/12/2026): la IP pública que se vio por el P2P
-        pasa a «Por IP». No se revisa sola: esa IP puede tener otros aparatos del cliente
-        detrás, así que hay que volver a escribir AUTORIZO para ella."""
+        """«🌐 Revisar su IP pública» (pedido 11/12/2026): la IP pública que se vio por el
+        P2P pasa a «Por IP». No se revisa sola: esa IP puede tener otros aparatos del cliente
+        detrás, así que hay que volver a escribir AUTORIZO para ella. Si es la IP pública
+        de la red de este PC (revisando la red local), se avisa de que desde aquí no vale."""
         ip = ip_para_revisar(self._fila_elegida())
         if not ip:
             return
@@ -642,9 +644,14 @@ class VentanaPortable(tk.Tk):
         self.txt_ips.delete("1.0", "end")
         self.txt_ips.insert("1.0", ip)
         self.var_autorizo.set("")
-        messagebox.showinfo("Revisar esta IP", f"{ip} queda en «Por IP». Si el permiso del "
-                            "cliente cubre esa IP, escribe AUTORIZO y pulsa el botón azul.",
-                            parent=self)
+        texto = (f"{ip} es la IP pública con la que este equipo sale a Internet (no su IP de "
+                 "la red local, que ya se revisó). Queda en «Por IP»: si el permiso del cliente "
+                 "cubre esa IP, escribe AUTORIZO y pulsa el botón azul.")
+        if portable.ips_de_esta_red([ip]):
+            messagebox.showwarning("Revisar su IP pública", portable.texto_ip_de_esta_red([ip])
+                                   + "\n\n" + texto, parent=self)
+        else:
+            messagebox.showinfo("Revisar su IP pública", texto, parent=self)
 
     def filtrar(self, clave):
         """Clic en un recuadro del resumen: deja en la tabla solo los de ese nivel.
@@ -962,6 +969,11 @@ class VentanaPortable(tk.Tk):
         if not tecnico:
             messagebox.showwarning("Técnico", "Escribe el nombre del técnico: queda en el "
                                    "registro de la autorización.", parent=self)
+            return
+        de_esta_red = portable.ips_de_esta_red([h for h, _p in objetivos])
+        if de_esta_red and not messagebox.askyesno(
+                "Por IP", portable.texto_ip_de_esta_red(de_esta_red)
+                + "\n\n¿Comprobar igualmente?", parent=self, default="no"):
             return
         cliente = self.var_cliente.get().strip().upper() or None
         tipicos = self.var_tipicos_ip.get()

@@ -943,6 +943,7 @@ def nivel(fila):
         if str(fila.get("alerta_internet") or "").startswith("LOGIN DEL EQUIPO ABIERTO"):
             return CRITICO
         if (fila.get("alerta_internet") or fila.get("no_concluyente")
+                or fila.get("ip_de_esta_red")
                 or fila.get("cve_afectado") or fila.get("cve_posible")):
             return AVISO
         return BIEN
@@ -1468,6 +1469,41 @@ def _broadcast_por_ip(buscar):
     return por_ip
 
 
+def ip_publica_de_esta_red():
+    """La IP pública con la que sale a Internet este PC (netsd._ip_publica_del_pc, una
+    consulta por sesión), o None."""
+    try:
+        return _ns()._ip_publica_del_pc()
+    except Exception:
+        return None
+
+
+def ips_de_esta_red(hosts):
+    """Las de 'hosts' que son la IP pública de la red desde la que se comprueba (pedido
+    11/12/2026: desde la red local, «Revisar su IP pública» probaba la del propio router
+    desde dentro). Solo pregunta la IP del PC si hay alguna IP pública."""
+    publicas = []
+    for h in hosts:
+        try:
+            ip = resolver_host(h)
+        except Exception:
+            continue
+        if es_ip_publica(ip):
+            publicas.append((h, ip))
+    propia = ip_publica_de_esta_red() if publicas else None
+    return [h for h, ip in publicas if propia and ip == propia]
+
+
+def texto_ip_de_esta_red(lista):
+    """El aviso de ips_de_esta_red. Desde dentro de la red, el router contesta él mismo
+    a su IP pública («NAT loopback»): no es lo que ve alguien desde Internet."""
+    return (f"{', '.join(lista)}: es la IP pública de la red desde la que compruebas. Desde "
+            "dentro, el router contesta por su cuenta y el resultado no es lo que ve Internet "
+            "(puede salir todo cerrado aunque esté abierto, o la web del propio router). Para "
+            "que valga, compruébala desde otra conexión, p. ej. compartiendo los datos del "
+            "móvil.")
+
+
 def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, sondear=None,
                rtsp=None, nube=None, broadcast=None):
     """Lo que se ve de un equipo por su IP, sin contraseña (lo usan el menú de texto y la
@@ -1485,7 +1521,8 @@ def revisar_ip(host, puerto, autorizacion, comprobar_nube=True, probar=None, son
     fila = {"ip": ip, "host": host if host != ip else "", "origen": "ip",
             "ip_publica": publica, "puerto_pedido": puerto, "serial": "", "modelo": "",
             "firmware": "", "estado_init": "", "mac": "", "cve_afectado": [],
-            "cve_posible": []}
+            "cve_posible": [],
+            "ip_de_esta_red": bool(publica and ip == ip_publica_de_esta_red())}
     puertos = dict(PUERTOS_POR_IP)
     if puerto:
         puertos.setdefault(puerto, "pedido")
@@ -1596,6 +1633,9 @@ def revisar_ips(objetivos, autorizacion, comprobar_nube=True, sdk_manager=None, 
 
 def _hallazgos_ip(fila):
     salida = []
+    if fila.get("ip_de_esta_red"):
+        salida.append("Resultado NO FIABLE: " + texto_ip_de_esta_red([fila.get("host")
+                                                                      or fila["ip"]]))
     if not fila.get("responde"):
         salida.append(f"No se pudo comprobar: {fila['detalle']}" if fila.get("detalle") else
                       "No responde en ninguno de los puertos probados (apagado, filtrado o "
@@ -1714,6 +1754,11 @@ def verificar_por_ip(preguntar=None, sdk_manager=None, ahora=None, **pruebas):
     if not objetivos:
         print("[!] No reconozco ninguna IP ni dominio.")
         return None
+    de_esta_red = ips_de_esta_red([h for h, _p in objetivos])
+    if de_esta_red:
+        print(f"[!] {texto_ip_de_esta_red(de_esta_red)}")
+        if preguntar("    ¿Comprobar igualmente (s/n, por defecto n)? ").strip().lower() != "s":
+            return None
     tecnico = preguntar("Nombre del técnico (para el registro): ").strip()
     cliente = preguntar("Cliente (Enter = sin nombre): ").strip() or None
     tipicos = preguntar(

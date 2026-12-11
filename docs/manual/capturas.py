@@ -41,6 +41,8 @@ for objetivo, atributo, kw in (
         (netsd.DahuaNetSDKManager, "_obtener_ip_local", {"return_value": "192.168.1.55"}),
         (netsd, "fecha_base_cve", {"return_value": FECHA_CVE}),
         (vp.VentanaPortable, "_se_puede_instalar", {"return_value": True}),
+        # sin consultar la IP pública de este PC (las capturas no se conectan a nada)
+        (portable, "ip_publica_de_esta_red", {"return_value": None}),
         # Los resultados de las pruebas, a la carpeta de salida (no a reportes\ del repo)
         (netsd, "_carpeta_reportes", {"side_effect": lambda *s: os.path.join(SALIDA, "reportes", *s)})):
     mock.patch.object(objetivo, atributo, **kw).start()
