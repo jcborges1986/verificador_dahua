@@ -170,7 +170,24 @@ it downloads it from Dahua's official website (about 31 MB), checks its SHA-256 
 do it later by hand: <code>VerificadorDahua.exe --instalar-sdk</code>.</p>
 <p>The window opens <b>maximized and in front</b> of the other programs. For a few seconds the top bar says
 «loading the NetSDK…»; when it says <b>NetSDK ready</b> you can start working.</p>
-<p>To use it without a window, in text mode: <code>VerificadorDahua.exe --consola</code> in the folder version (the same content in a numbered menu).</p>
+<h3>The first time: the legal framework of the reports</h3>
+<p>Before the window, a notice appears in Spanish and English: the reports are designed for the
+<b>Spanish legal framework</b> (ENS, GDPR and LOPDGDD, AEPD). If you work in another country, choose a generic
+report, without Spanish law. There are three buttons:</p>
+<ul>
+  <li><b>España (español)</b>: reports with the ENS and Spanish law (closing the notice does the same).</li>
+  <li><b>Español – genérico</b>: in Spanish, without Spanish law.</li>
+  <li><b>English – generic</b>: everything in English (window and reports), without Spanish law.</li>
+</ul>
+<p>It is asked only once for each copy of the portable (the choice is stored with its data) and applies from
+that moment. Afterwards, change it with the <b>Idioma / Language</b> button (section 6).</p>
+<h3>New versions</h3>
+<p>When it opens, if there is Internet, the program asks GitHub for the latest published version. If it is
+newer than the one in use, it shows a notice with <b>what's new</b> and offers to open the download page.
+<b>It does not download or install anything by itself</b>: get the new version from that page and check its
+SHA-256 hash (section 3). Without Internet there is no notice and everything works the same.</p>
+<p>To use it without a window, in text mode: <code>VerificadorDahua.exe --consola</code> in the folder version
+(the same content in a numbered menu; option <b>6</b> changes the language and the country).</p>
 <h3>Installing it on the PC (optional)</h3>
 <p>If the client is going to use it often, the green <b>Install on this PC</b> button on the top bar
 installs it for that user, <b>without asking for administrator rights</b>:</p>
@@ -208,7 +225,7 @@ installs it for that user, <b>without asking for administrator rights</b>:</p>
   <tr><td><span class="n">4</span></td><td>Results</td><td>Opens the portable's <code>reportes</code> folder, where the CSV files and reports are kept.</td></tr>
   <tr><td><span class="n">5</span></td><td>Help</td><td>Opens this manual, in the window's language (or <code>LEEME.txt</code>, the usage summary, if the manual is missing).</td></tr>
   <tr><td><span class="n">6</span></td><td>About</td><td>Program version, date of the CVE list, author, contact, the program's <b>SHA-256 hash</b> (section 3) and the third-party credits and licenses.</td></tr>
-  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>The window's language (English or Spanish) and the country (in the reports, Spain or generic).</td></tr>
+  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>The window's language (English or Spanish) and the country (in the reports, Spain or generic). In the console, option 6.</td></tr>
 </table>
 <div class="dos">
   <div><figure><img src="anotadas/06_acerca_de.png" alt="About"><figcaption>The «About» window.</figcaption></figure></div>
@@ -434,7 +451,8 @@ open channels or leave them on other people's PCs.</div>
   <tr><td>The .exe is slow to open</td><td>That is normal: each time it unpacks the program (a few seconds, more on a slow USB stick). To make it open instantly, use «Install on this PC» or the folder version.</td></tr>
   <tr><td>«Could not prepare the Dahua Verifier»</td><td>Not enough disk space (it needs about 100 MB free in the temporary folder) or the antivirus blocked it. It may also be an incomplete copy of the .exe: copy it again.</td></tr>
   <tr><td>«About» says the hash does <b>NOT match</b></td><td>The program is not the one that was generated (someone changed it or the copy is damaged). Do not use it: ask for a new copy and check its hash.</td></tr>
-  <tr><td>I want to use it without a window</td><td><code>VerificadorDahua.exe --consola</code> opens the same verifier in text mode.</td></tr>
+  <tr><td>The reports cite Spanish law and the client is in another country</td><td><b>Idioma / Language</b> button (or option 6 in the console): country <b>Generic</b>, in Spanish or English. It applies to the reports made from then on.</td></tr>
+  <tr><td>It says there is a new version</td><td>Open the download page from the notice and check the SHA-256 hash of what you download. To stop it checking: <code>"buscar_actualizaciones": false</code> in <code>config.json</code>.</td></tr>
 </table>
 </div>
 

@@ -170,7 +170,24 @@ guarda en la carpeta <code>dll</code>, junto al programa. Desde entonces funcion
 acepta, se puede hacer luego a mano: <code>VerificadorDahua.exe --instalar-sdk</code>.</p>
 <p>La ventana se abre <b>maximizada y delante</b> de los demás programas. Durante unos segundos la barra superior
 dice «cargando el NetSDK…»; cuando pone <b>NetSDK listo</b> ya se puede trabajar.</p>
-<p>Para usarlo sin ventana, en modo texto: <code>VerificadorDahua.exe --consola</code> en la versión en carpeta (mismo contenido en un menú numerado).</p>
+<h3>La primera vez: el marco legal de los informes</h3>
+<p>Antes de la ventana sale un aviso, en español y en inglés: los informes están pensados para el
+<b>marco legal de España</b> (ENS, RGPD y LOPDGDD, AEPD). Si se trabaja en otro país, se elige un informe
+genérico, sin normativa española. Hay tres botones:</p>
+<ul>
+  <li><b>España (español)</b>: informes con el ENS y las leyes españolas (cerrar el aviso equivale a esto).</li>
+  <li><b>Español – genérico</b>: en español, sin normativa española.</li>
+  <li><b>English – generic</b>: todo en inglés (ventana e informes), sin normativa española.</li>
+</ul>
+<p>Se pregunta una sola vez por cada copia del portable (la elección se guarda con sus datos) y vale desde ese
+momento. Después se cambia con el botón <b>Idioma / Language</b> (apartado 6).</p>
+<h3>Versiones nuevas</h3>
+<p>Al abrirse, si hay Internet, el programa pregunta a GitHub cuál es la última versión publicada. Si es más
+nueva que la que se está usando, avisa con sus <b>novedades</b> y ofrece abrir la página de descarga.
+<b>No descarga ni instala nada solo</b>: la versión nueva se baja de esa página y conviene comprobar su huella
+SHA-256 (apartado 3). Sin Internet no avisa y todo funciona igual.</p>
+<p>Para usarlo sin ventana, en modo texto: <code>VerificadorDahua.exe --consola</code> en la versión en carpeta
+(mismo contenido en un menú numerado; la opción <b>6</b> cambia el idioma y el país).</p>
 <h3>Instalarlo en el PC (opcional)</h3>
 <p>Si el cliente lo va a usar a menudo, el botón verde <b>Instalar en este PC</b> de la barra superior lo
 instala para ese usuario, <b>sin pedir permisos de administrador</b>:</p>
@@ -208,7 +225,7 @@ instala para ese usuario, <b>sin pedir permisos de administrador</b>:</p>
   <tr><td><span class="n">4</span></td><td>Resultados</td><td>Abre la carpeta <code>reportes</code> del portable, donde quedan los CSV y los informes.</td></tr>
   <tr><td><span class="n">5</span></td><td>Ayuda</td><td>Abre este manual (o <code>LEEME.txt</code>, el resumen de uso, si falta el manual).</td></tr>
   <tr><td><span class="n">6</span></td><td>Acerca de</td><td>Versión del programa, fecha de la lista de CVE, autor, contacto, la <b>huella SHA-256</b> del programa (apartado 3) y los créditos y licencias de terceros.</td></tr>
-  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>Idioma de la ventana (español o inglés) y país (en los informes, España o genérico).</td></tr>
+  <tr><td><span class="n">7</span></td><td>Idioma / Language</td><td>Idioma de la ventana (español o inglés) y país (en los informes, España o genérico). En la consola, opción 6.</td></tr>
 </table>
 <div class="dos">
   <div><figure><img src="anotadas/06_acerca_de.png" alt="Acerca de"><figcaption>Ventana «Acerca de».</figcaption></figure></div>
@@ -434,7 +451,8 @@ canales abiertos ni los dejes en PCs ajenos.</div>
   <tr><td>El .exe tarda en abrir</td><td>Es normal: cada vez descomprime el programa (unos segundos, más en un USB lento). Para que abra al momento, usar «Instalar en este PC» o la versión en carpeta.</td></tr>
   <tr><td>«No se pudo preparar el Verificador Dahua»</td><td>Falta espacio en el disco (necesita unos 100 MB libres en la carpeta temporal) o el antivirus lo bloqueó. También puede ser una copia incompleta del .exe: copiarlo de nuevo.</td></tr>
   <tr><td>«Acerca de» dice que la huella <b>NO coincide</b></td><td>El programa no es el que se generó (alguien lo cambió o la copia está dañada). No usarlo: pedir una copia nueva y comprobar su huella.</td></tr>
-  <tr><td>Quiero usarlo sin ventana</td><td><code>VerificadorDahua.exe --consola</code> abre el mismo verificador en modo texto.</td></tr>
+  <tr><td>Los informes citan leyes españolas y el cliente es de otro país</td><td>Botón <b>Idioma / Language</b> (u opción 6 de la consola): país <b>Genérico</b>, en español o en inglés. Vale para los informes que se hagan desde ese momento.</td></tr>
+  <tr><td>Avisa de una versión nueva</td><td>Abrir la página de descarga desde el aviso y comprobar la huella SHA-256 de lo que se baje. Para que no busque: <code>"buscar_actualizaciones": false</code> en <code>config.json</code>.</td></tr>
 </table>
 
 </div>
