@@ -1705,6 +1705,48 @@ def _actualizar_cve():
         print(f"[-] No se pudo actualizar ({e}); se sigue con la que trae el portable.")
 
 
+def texto_actualizacion(nueva, version):
+    """El aviso de una versión nueva (actualizaciones.comprobar), igual en la
+    ventana y en la consola."""
+    texto = (f"Hay una versión nueva del verificador: {nueva['nombre']}, del "
+             f"{nueva['fecha']} (commit {nueva['commit']}).\n"
+             f"La que estás usando: {version}.")
+    if nueva.get("novedades"):
+        texto += "\n\nNovedades:\n" + nueva["novedades"]
+    texto += ("\n\nSe descarga de la página de la Release en GitHub; comprueba allí su "
+              "huella SHA-256 antes de usarla.")
+    return texto
+
+
+def buscar_actualizacion_en_segundo_plano(version=None):
+    """Empieza a preguntar a GitHub si hay una versión nueva, sin esperar. Devuelve
+    una función: llamada, da el resultado de actualizaciones.comprobar (None si no
+    hay nada que avisar o aún no contestó)."""
+    import threading
+    import actualizaciones
+    import idioma
+    ns = _ns()
+    resultado = {}
+    if not actualizaciones.activado(idioma._leer_config()):
+        return lambda espera=0: None
+    version = version or ns._version_programa()
+
+    def _buscar():
+        try:
+            resultado["r"] = actualizaciones.comprobar(version, ingles=idioma.es_ingles())
+        except Exception:
+            ns.log.debug("Comprobar actualizaciones", exc_info=True)
+    hilo = threading.Thread(target=_buscar, daemon=True, name="actualizaciones")
+    hilo.start()
+
+    def leer(espera=0):
+        hilo.join(espera)
+        return resultado.get("r")
+    leer.hilo = hilo
+    leer.version = version
+    return leer
+
+
 def menu_verificacion(preguntar=None):
     ns = _ns()
     preguntar = preguntar or ns._entrada
@@ -1727,6 +1769,7 @@ def menu_verificacion(preguntar=None):
           "[i] Informes genéricos, sin normativa española (opción 6 para cambiarlo).")
     if ns._configurar_log():
         ns.log.info("=== Portable de verificación (versión %s) ===", ns._version_programa())
+    actualizacion = buscar_actualizacion_en_segundo_plano()
     sdk_manager = ns.DahuaNetSDKManager()
     sdk_disponible = sdk_manager.cargar_sdks()
     if sdk_disponible:
@@ -1736,6 +1779,11 @@ def menu_verificacion(preguntar=None):
     # Solo mirar: ni correcciones al final de la auditoría.
     sdk_manager.ofrecer_correcciones = False
     sdk_manager.capturar_imagenes = True
+    nueva = actualizacion(3)
+    if nueva:
+        print("\n[!] " + texto_actualizacion(nueva, ns._version_programa()))
+        print(f"    Descarga: {nueva['url']}")
+        ns.log.info("Versión nueva en GitHub: %s (%s)", nueva["commit"], nueva["fecha"])
     try:
         while True:
             print("\n" + "=" * 50)

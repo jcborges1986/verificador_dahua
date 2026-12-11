@@ -1217,6 +1217,30 @@ class VentanaPortable(tk.Tk):
         self._trabajar("Instalando en este PC…",
                        lambda: portable.instalar(acceso_escritorio=escritorio), listo)
 
+    def buscar_actualizacion(self):
+        """Al abrir: ¿hay una versión nueva en GitHub? (pedido 11/12/2026). Se pregunta
+        en segundo plano; si la hay, se avisa con sus novedades y se ofrece abrir la
+        página de descarga. No se descarga nada solo."""
+        leer = portable.buscar_actualizacion_en_segundo_plano()
+
+        def mirar():
+            hilo = getattr(leer, "hilo", None)
+            if hilo is not None and hilo.is_alive():
+                self.after(500, mirar)
+                return
+            nueva = leer()
+            if nueva:
+                self._avisar_actualizacion(nueva, getattr(leer, "version", ""))
+        self.after(500, mirar)
+
+    def _avisar_actualizacion(self, nueva, version):
+        _ns().log.info("Versión nueva en GitHub: %s (%s)", nueva["commit"], nueva["fecha"])
+        self.lbl_pie.configure(text=f"Hay una versión nueva del verificador ({nueva['fecha']}).")
+        if messagebox.askyesno("Versión nueva",
+                               portable.texto_actualizacion(nueva, version)
+                               + "\n\n¿Abrir la página de descarga?", parent=self):
+            webbrowser.open(nueva["url"])
+
     def _idioma(self):
         import idioma
         idioma.dialogo_tk(self)
@@ -1532,6 +1556,7 @@ def main():
             pass
     v = VentanaPortable()
     v.after(0, lambda: al_frente(v))
+    v.after(1000, v.buscar_actualizacion)
     v.mainloop()
 
 

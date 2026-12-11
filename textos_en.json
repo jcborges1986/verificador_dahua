@@ -2999,5 +2999,13 @@
 ": escribe AUTORIZO y pulsa «Revisar la red».": ": type AUTHORIZE and press «Scan the network».",
 "[i] Informes: marco legal de España (ENS y leyes españolas). Para otro país, opción 6 (Español o English genérico).": "[i] Reports: Spanish legal framework (ENS and Spanish law). For another country, option 6 (Spanish or English generic).",
 "[i] Informes genéricos, sin normativa española (opción 6 para cambiarlo).": "[i] Generic reports, without Spanish law (option 6 to change it).",
-"6. Idioma y país / Language and country": "6. Idioma y país / Language and country"
+"6. Idioma y país / Language and country": "6. Idioma y país / Language and country",
+"Hay una versión nueva del verificador:": "A new version of the verifier is available:",
+"Hay una versión nueva del verificador (": "A new version of the verifier is available (",
+"La que estás usando:": "The one you are using:",
+"¿Abrir la página de descarga?": "Open the download page?",
+"Novedades:": "What's new:",
+"Se descarga de la página de la Release en GitHub; comprueba allí su huella SHA-256 antes de usarla.": "Download it from the Release page on GitHub; check its SHA-256 there before using it.",
+"Versión nueva": "New version",
+"Descarga:": "Download:"
 }
