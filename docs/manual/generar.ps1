@@ -10,7 +10,8 @@
 #    el ratón.
 # 2. anotar.py: marca las zonas con números.
 # 3. Edge sin ventana imprime manual.html (o manual_en.html) a PDF.
-# Con las capturas en español se renuevan también las del README (docs\img).
+# Con las capturas se renuevan también las del README: las de español en docs\img y las
+# de inglés en docs\img\en (README.en.md).
 # Todo se hace en una carpeta temporal: las imágenes no van al repositorio (en «Acerca de»
 # salen el correo y el LinkedIn del autor).
 $ErrorActionPreference = "Stop"
@@ -40,15 +41,18 @@ foreach ($m in @(@{ Idioma = "es"; Html = "manual.html"; Pdf = "Manual_Verificad
         "--user-data-dir=`"$(Join-Path $trabajo 'edge')`"", "--print-to-pdf=`"$pdf`"", $url)
     if (-not (Test-Path $pdf)) { throw "Edge no genero el PDF ($($m.Idioma))" }
 
+    # Las capturas del README: sin «Acerca de», que lleva el correo del autor
+    $anotadas = Join-Path $trabajo "anotadas"
     if ($m.Idioma -eq "es") {
-        # Las capturas del README (docs\img): sin «Acerca de», que lleva el correo del autor
-        $anotadas = Join-Path $trabajo "anotadas"
-        foreach ($par in @(@("02_resultados_red.png", "ventana_red_local.png"),
-                           @("por_serie.png", "por_numero_de_serie.png"),
-                           @("por_ip.png", "por_ip.png"),
-                           @("trabajando.png", "registro_en_vivo.png"))) {
-            Copy-Item (Join-Path $anotadas $par[0]) (Join-Path $raiz ("docs\img\" + $par[1])) -Force
-        }
+        $readme = "docs\img\"
+        $nombres = @("ventana_red_local.png", "por_numero_de_serie.png", "por_ip.png", "registro_en_vivo.png")
+    } else {
+        $readme = "docs\img\en\"
+        $nombres = @("network_scan.png", "by_serial.png", "by_ip.png", "live_log.png")
+    }
+    $origen = @("02_resultados_red.png", "por_serie.png", "por_ip.png", "trabajando.png")
+    for ($i = 0; $i -lt $origen.Count; $i++) {
+        Copy-Item (Join-Path $anotadas $origen[$i]) (Join-Path $raiz ($readme + $nombres[$i])) -Force
     }
     $destino = Join-Path $raiz ("docs\" + $m.Pdf)
     Copy-Item $pdf $destino -Force

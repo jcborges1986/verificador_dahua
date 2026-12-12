@@ -3045,5 +3045,7 @@
 "Resultado NO FIABLE (no es un fallo del equipo):": "UNRELIABLE result (not a fault of the device):",
 "IP pública de la red de este PC: desde aquí NO se ve lo que ve internet": "Public IP of this PC's network: from here you do NOT see what the internet sees",
 "no se pudo determinar": "could not be determined",
-"no se reconocen inicios de sesión en el registro: no se puede saber quién entró": "no logins recognised in the log: it is not possible to tell who signed in"
+"no se reconocen inicios de sesión en el registro: no se puede saber quién entró": "no logins recognised in the log: it is not possible to tell who signed in",
+"Cadena:": "Chain:",
+"Deshabilitar Telnet (Sistema > Servicios);": "Disable Telnet (System > Services);"
 }

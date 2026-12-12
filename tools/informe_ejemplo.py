@@ -2,10 +2,11 @@
 equipo INVENTADO, para enseñarlo (README) sin datos de nadie.
 
     python tools\\informe_ejemplo.py [carpeta de salida]     (por defecto docs\\ejemplo)
+    python tools\\informe_ejemplo.py --en [carpeta]          (en inglés, para README.en.md)
 
-Deja Informe_ejemplo.docx y, si hay Microsoft Word, Informe_ejemplo.pdf. Usa las mismas
-funciones que una auditoría real (alertas, nivel de riesgo, puntuación, CVE de
-cve_dahua.json y el Word): solo los datos del equipo son de mentira.
+Deja Informe_ejemplo.docx (en inglés, Sample_report.docx) y, si hay Microsoft Word, su
+PDF. Usa las mismas funciones que una auditoría real (alertas, nivel de riesgo,
+puntuación, CVE de cve_dahua.json y el Word): solo los datos del equipo son de mentira.
 
 También lleva «Qué vería un atacante desde el grabador» (lo que el grabador sabe de su
 red) y la imagen de cada cámara: dibujos simples hechos aquí, no fotos de ningún sitio.
@@ -23,12 +24,55 @@ from datetime import datetime, timedelta
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
 os.environ.setdefault("DAHUA_SIN_DESCARGA_SDK", "1")
+# En inglés, como el programa con el idioma en inglés: antes de importar idioma.
+INGLES = __name__ == "__main__" and "--en" in sys.argv[1:]
+if INGLES:
+    os.environ["DAHUA_IDIOMA"] = "en"
 
+import idioma  # noqa: E402
 import netsd  # noqa: E402
 
-CLIENTE = "Cliente de ejemplo"
+CLIENTE = "Sample client" if INGLES else "Cliente de ejemplo"
 AUTOR = "Juan Borges"
-SITIO = "Oficina de ejemplo"
+SITIO = "Sample office" if INGLES else "Oficina de ejemplo"
+
+# Los datos inventados del equipo van en castellano, como los lee el programa; en inglés
+# se traducen al hacer el Word igual que el resto del informe. Solo para este ejemplo:
+# textos_en.json no cambia.
+EJEMPLO_EN = {
+    "NVR Recepción": "Reception NVR",
+    "Grabador de red (NVR)": "Network video recorder (NVR)",
+    "(IP de ejemplo)": "(sample IP)",
+    "España": "Spain",
+    "Ejemplo (España) — aproximada por IP (IP de ejemplo)":
+        "Sample (Spain), approximate by IP (sample IP)",
+    "Abiertos en la red local:": "Open on the local network:",
+    "HTTPS deshabilitado (la web va sin cifrar por HTTP)":
+        "HTTPS disabled (the web interface is unencrypted, over HTTP)",
+    "RTSP habilitado en el puerto 554 (autenticación: sí)":
+        "RTSP enabled on port 554 (authentication: yes)",
+    "instalador: cuenta de administrador sin uso en los últimos 7 días (¿la dejó el "
+    "instalador?)": "installer: administrator account unused in the last 7 days (left "
+                    "behind by the installer?)",
+    "todo": "all",
+    "de fábrica": "factory",
+    "Usuario de fábrica (no se puede borrar): contraseña robusta":
+        "Factory user (cannot be deleted): strong password",
+    "ver en directo, reproducir": "live view, playback",
+    "sin accesos": "never logged in",
+    "Administrador sin uso": "Unused administrator",
+    "8 (6 en uso)": "8 (6 in use)",
+    "cámaras conectadas": "cameras connected",
+    "Grabando en los": "Recording on",
+    "canales; sobrescritura habilitada; la grabación más antigua es del":
+        "channels; overwrite enabled; the oldest recording is from",
+    "El equipo va 7 min por delante del PC": "The device is 7 min ahead of the PC",
+    "Sin audio en los 6 canales": "No audio on the 6 channels",
+    "Recepción": "Reception",
+    "Almacén": "Warehouse",
+    "Pasillo": "Corridor",
+    "Muelle de carga": "Loading dock",
+}
 
 
 def equipo_de_ejemplo(ahora=None):
@@ -215,6 +259,7 @@ def capturas_de_ejemplo(carpeta, ahora=None):
         img = Image.blend(img, ruido, 0.08)
         d = ImageDraw.Draw(img)
         fecha = ahora.strftime("%d-%m-%Y %H:%M:%S")
+        nombre = idioma.traducir(nombre)  # el nombre del canal, en el idioma del informe
         for texto, (x, y) in ((fecha, (30, 24)), (nombre, (w - 30 - d.textlength(nombre, letra), h - 58))):
             d.text((x + 2, y + 2), texto, font=letra, fill=(0, 0, 0))
             d.text((x, y), texto, font=letra, fill=(255, 255, 255))
@@ -253,10 +298,14 @@ def calcular(dev):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    argv = [a for a in argv if a != "--en"]
     salida = os.path.abspath(argv[0] if argv else os.path.join(RAIZ, "docs", "ejemplo"))
     os.makedirs(salida, exist_ok=True)
+    if INGLES:
+        idioma.anadir_textos(EJEMPLO_EN)
+        idioma.instalar_todo()  # como al arrancar el programa en inglés
     dev = equipo_de_ejemplo()
-    ruta = os.path.join(salida, "Informe_ejemplo.docx")
+    ruta = os.path.join(salida, "Sample_report.docx" if INGLES else "Informe_ejemplo.docx")
     with tempfile.TemporaryDirectory() as tmp:  # las imágenes van dentro del Word
         dev["capturas"] = capturas_de_ejemplo(tmp)
         dev = lo_que_veria_un_atacante(calcular(dev))

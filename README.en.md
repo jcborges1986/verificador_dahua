@@ -27,15 +27,15 @@ on their PC.
 > and stops the build if any command that writes to a device shows up.
 
 > **Use it only on devices you own or with the express permission of their owner.**
-> To scan a local network the program asks you to type `AUTORIZO` ("I authorize") and
+> To scan a local network the program asks you to type `AUTHORIZE` (`AUTORIZO` in Spanish) and
 > records who, for which client and when. See [SECURITY.md](SECURITY.md) (authorized use
 > and how to report a security issue).
 
-![Local network scan: traffic light per device, CVEs and P2P without password](docs/img/ventana_red_local.png)
+![Local network scan: traffic light per device, CVEs and P2P without password](docs/img/en/network_scan.png)
 
 <sub>Screenshots with sample data: the serial numbers, client and IP addresses are not
-from real devices. The program can run in English or Spanish; the screenshots and the
-sample report are in Spanish.</sub>
+from real devices. The program runs in English or Spanish; these screenshots and the
+sample report are from the English version.</sub>
 
 ## Quick start
 
@@ -55,7 +55,7 @@ sample report are in Spanish.</sub>
 |---|---|:---:|
 | **Serial number** | Whether it is online, whether it opens the P2P tunnel or gives video without a password, open Telnet | No |
 | **IP or domain** | Which ports answer and who answers, whether it is a Dahua and its serial, video without credentials, Telnet, P2P without password and whether its access is open to the internet | No |
-| **Local network** | Model, firmware, vulnerabilities (CVEs) by model and version, uninitialized devices, P2P without password | No (asks you to type `AUTORIZO`) |
+| **Local network** | Model, firmware, vulnerabilities (CVEs) by model and version, uninitialized devices, P2P without password | No (asks you to type `AUTHORIZE`) |
 | **Full audit** | Word and PDF report: risk level, alerts with their fix, technical annex per device, what an attacker would see and a snapshot of each camera | Yes |
 
 The vulnerability list comes from NVD (NIST) and CISA's KEV catalog, and can be updated from
@@ -68,29 +68,29 @@ the program. Each mode is described in detail under [What it does](#what-it-does
 **By serial number** (Dahua P2P clouds): whether it is online, and whether it opens P2P or
 gives video without a password.
 
-![Check by serial number](docs/img/por_numero_de_serie.png)
+![Check by serial number](docs/img/en/by_serial.png)
 
 **By IP or domain** (public, local network or DDNS): which of the device's ports answer,
 whether it is a Dahua and its serial, and whether its access is open to the internet.
 
-![Check by IP](docs/img/por_ip.png)
+![Check by IP](docs/img/en/by_ip.png)
 
 **While it checks**, the log shows every step:
 
-![Live log of the check](docs/img/registro_en_vivo.png)
+![Live log of the check](docs/img/en/live_log.png)
 
 **Report of the full audit with password** (Word and PDF): cover page with the risk
 level, what to do about it, technical annex per device, alerts with their fix, what an
 attacker would see from the recorder, and a snapshot of each camera.
 
-<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_portada.png" width="32%" alt="Cover page and client summary"></a>
-<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_alertas.png" width="32%" alt="Security alerts"></a>
-<a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_atacante.png" width="32%" alt="What an attacker would see, and a snapshot of each camera"></a>
+<a href="docs/ejemplo/Sample_report.pdf"><img src="docs/img/en/report_cover.png" width="32%" alt="Cover page and client summary"></a>
+<a href="docs/ejemplo/Sample_report.pdf"><img src="docs/img/en/report_alerts.png" width="32%" alt="Security alerts"></a>
+<a href="docs/ejemplo/Sample_report.pdf"><img src="docs/img/en/report_attacker.png" width="32%" alt="What an attacker would see, and a snapshot of each camera"></a>
 
-[Full sample report (PDF, 8 pages, in Spanish)](docs/ejemplo/Informe_ejemplo.pdf): a
+[Full sample report (PDF, 8 pages)](docs/ejemplo/Sample_report.pdf): a
 made-up NVR, with drawn camera images (not photos of any real place); generated with
-[`tools/informe_ejemplo.py`](tools/informe_ejemplo.py) using the same functions as a real
-audit.
+[`tools/informe_ejemplo.py --en`](tools/informe_ejemplo.py) using the same functions as a
+real audit.
 
 ---
 

@@ -120,6 +120,19 @@ def _carpetas():
     return res
 
 
+# Textos que añade quien llama (p. ej. los datos inventados de tools/informe_ejemplo.py),
+# sin tocar textos_en.json.
+_EXTRA = {}
+
+
+def anadir_textos(pares):
+    """Añade traducciones para este proceso (las de textos_en.json siguen igual)."""
+    global _dic, _patron
+    _EXTRA.update(pares)
+    _dic = _patron = None
+    _cache.clear()
+
+
 def _diccionario():
     global _dic, _patron
     if _dic is None:
@@ -133,6 +146,7 @@ def _diccionario():
                 continue
         else:
             datos = {}
+        datos = {**datos, **_EXTRA}
         for es, en in datos.items():
             if isinstance(en, str) and en and en != es:
                 _dic[es.strip()] = en.strip()
