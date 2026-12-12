@@ -128,6 +128,7 @@ static class Lanzador
             using (Process p = Process.Start(psi))
             {
                 AllowSetForegroundWindow(p.Id);
+                AlTrabajo(p);
                 p.WaitForExit();
                 return p.ExitCode;
             }
@@ -141,7 +142,6 @@ static class Lanzador
         finally
         {
             if (candado != null) candado.Dispose();
-            if (destino != null && !EnUso(destino)) CerrarProcesos(destino);
         }
     }
 
@@ -462,21 +462,47 @@ static class Lanzador
         return -1;
     }
 
-    // Cierra lo que siga abierto desde esa carpeta (túneles dh-fwd). La carpeta se queda.
-    static void CerrarProcesos(string carpeta)
+    // El verificador y lo que abra (túneles dh-fwd) van en un trabajo (Job) de Windows con
+    // «cerrar al cerrar el trabajo»: al salir el lanzador, Windows cierra lo que quede.
+    // Antes se recorrían todos los procesos del PC para cerrar los de la carpeta, y eso
+    // bastaba para que Microsoft Defender tomara el lanzador por un troyano
+    // (Trojan:Win32/Wacatac.B!ml en VirusTotal, visto 12/12/2026); con el Job ya no.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateJobObject(IntPtr atributos, string nombre);
+    [DllImport("kernel32.dll")]
+    static extern bool SetInformationJobObject(IntPtr job, int clase, ref LimitesJob info, int tam);
+    [DllImport("kernel32.dll")]
+    static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proceso);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct LimitesJob
     {
-        if (!Directory.Exists(carpeta)) return;
-        string raiz = Path.GetFullPath(carpeta) + Path.DirectorySeparatorChar;
-        foreach (Process p in Process.GetProcesses())
+        public long TiempoProceso, TiempoTrabajo;
+        public uint Flags;
+        public UIntPtr MinMem, MaxMem;
+        public uint ProcesosActivos;
+        public UIntPtr Afinidad;
+        public uint Prioridad, Clase;
+        public ulong L1, L2, L3, L4, L5, L6;
+        public UIntPtr MemProceso, MemTrabajo, PicoProceso, PicoTrabajo;
+    }
+
+    static IntPtr trabajo = IntPtr.Zero;
+
+    static void AlTrabajo(Process p)
+    {
+        try
         {
-            try
+            if (trabajo == IntPtr.Zero)
             {
-                string ruta = p.MainModule.FileName;
-                if (ruta.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) p.Kill();
+                trabajo = CreateJobObject(IntPtr.Zero, null);
+                var info = new LimitesJob();
+                info.Flags = 0x2000;   // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                SetInformationJobObject(trabajo, 9, ref info, Marshal.SizeOf(typeof(LimitesJob)));
             }
-            catch { }
-            finally { p.Dispose(); }
+            AssignProcessToJobObject(trabajo, p.Handle);
         }
+        catch { }
     }
 
     // Restos en %TEMP% de las versiones que descomprimían ahí, si no están en uso.
