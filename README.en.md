@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml"><img src="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml"><img src="https://img.shields.io/github/actions/workflow/status/jcborges1986/verificador_dahua/pruebas.yml?branch=main&label=tests" alt="Tests"></a>
   <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/github/v/release/jcborges1986/verificador_dahua?label=release&color=0f766e" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1d4ed8" alt="GPL-3.0 license"></a>
   <img src="https://img.shields.io/badge/Windows-64--bit-0078D6" alt="64-bit Windows">
