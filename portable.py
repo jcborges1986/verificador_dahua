@@ -1645,7 +1645,12 @@ def _hallazgos_ip(fila):
         return salida
     if fila.get("alerta_internet"):
         salida.append(fila["alerta_internet"])
-    if fila.get("no_concluyente"):
+    if fila.get("no_concluyente") and not fila.get("ip_publica"):
+        # En la red local no hay proxy por medio: el equipo aceptó y no contestó.
+        salida.append("Sin poder confirmar " + ", ".join(fila["no_concluyente"])
+                      + ": el equipo acepta la conexión pero no contesta (ocupado o servicio "
+                        "colgado; repetir en unos minutos)")
+    elif fila.get("no_concluyente"):
         salida.append("Sin poder confirmar " + ", ".join(fila["no_concluyente"])
                       + ": contesta un proxy o filtro de esta red, no el equipo (repetir desde "
                         "otra conexión, p. ej. los datos del móvil)")

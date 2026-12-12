@@ -7202,16 +7202,21 @@ def _identificar_servicio_web(ip, puerto, timeout=4.0):
     certificado, para decir en el informe qué aparato contesta. Devuelve un
     texto corto o None si no se pudo leer nada útil."""
     esquema = "https" if puerto in (443, 8443) else "http"
-    titulo = servidor = cert = None
+    titulo = servidor = cert = codigo = None
     try:
         r = requests.get(f"{esquema}://{ip}:{puerto}/", timeout=timeout, verify=False,
                          allow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
+        codigo = r.status_code
         servidor = r.headers.get("Server")
         m = re.search(r"<title[^>]*>(.*?)</title>", r.text[:20000], re.I | re.S)
         titulo = re.sub(r"\s+", " ", m.group(1)).strip()[:60] if m else None
         # La web 5.0 de Dahua no dice "Dahua" ni manda Server (título "WEB"),
-        # pero siempre carga browserJudge.js (visto real 31/10/2026, 5004).
-        if "browserjudge.js" in r.text[:20000].lower() and not servidor:
+        # pero siempre carga browserJudge.js (visto real 31/10/2026, 5004). La
+        # web antigua (firmware 2016) tiene el título vacío y carga jsBase/... con
+        # «?version=@WebVersion@» (visto real 12/12/2026, cámara de pruebas).
+        inicio = r.text[:20000].lower()
+        if not servidor and ("browserjudge.js" in inicio or "jsbase/" in inicio
+                             or "@webversion@" in inicio):
             servidor = "web Dahua"
     except requests.RequestException:
         log.debug("Sin respuesta HTTP en %s:%s", ip, puerto, exc_info=True)
@@ -7232,7 +7237,9 @@ def _identificar_servicio_web(ip, puerto, timeout=4.0):
         except Exception:
             log.debug("Sin certificado legible en %s:%s", ip, puerto, exc_info=True)
     if not any((titulo, servidor, cert)):
-        return None
+        # Contestó como web aunque no diga qué es: no es el «acepta y se calla» de
+        # un proxy, así que cuenta como web abierta.
+        return f"contesta como web (HTTP {codigo})" if codigo else None
     detalle = []
     if titulo:
         detalle.append(f"título '{titulo}'")
