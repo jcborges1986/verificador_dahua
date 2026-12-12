@@ -2856,7 +2856,10 @@ class DahuaNetSDKManager:
         for e in eventos[:15] + eventos[-15:]:
             log.debug("Log del equipo: %s", e)
         if not eventos:
-            return f"Sin eventos en los últimos {dias} días", set()
+            # Ni siquiera el acceso del propio verificador: el equipo no anota
+            # o no entrega su registro. No se sabe quién entró.
+            self._ultimos_logins, self._log_completo = {}, False
+            return f"Sin eventos en los últimos {dias} días", None
 
         # Palabras en inglés y en castellano (visto real: "Usuario conectado.",
         # "Desconex. usuario", "Apagar", "Boot up", "Guardar <P2P> Config!").
@@ -2876,16 +2879,14 @@ class DahuaNetSDKManager:
             # "Inic sesión local" (desde dónde se hizo), no que fuera un login.
             cabecera = f"{operacion} {contexto}".lower()
             # Visto real: "User logged in." / "User Logout" (firmware en inglés).
-            es_sesion = any(p in cabecera for p in ("login", "log in", "logged in", "logon",
-                                                    "conectado", "inicio de sesi"))
+            es_sesion = any(p in cabecera for p in _PALABRAS_LOGIN)
             es_remoto = "remot" in op  # "Info remoto: Canal 9 Usuario conectado" = una cámara
             if es_sesion and not es_remoto and any(p in cabecera for p in (
                     "fail", "fall", "error", "lock", "bloque", "incorrect", "invalid", "inválid")):
                 fallidos += 1
                 for ip in ips or ["IP desconocida"]:
                     ips_fallo[ip] = ips_fallo.get(ip, 0) + 1
-            elif es_sesion and not es_remoto and not any(p in op for p in (
-                    "logout", "log out", "desconex", "desconect", "cierre")):
+            elif es_sesion and not es_remoto and not any(p in op for p in _PALABRAS_LOGOUT):
                 logins += 1
                 if usuario_ev:
                     usuarios_login.add(usuario_ev)
@@ -2954,6 +2955,15 @@ class DahuaNetSDKManager:
             partes.append(bucle)
         self._smart_ultimo = smart
         self._ultimos_logins, self._log_completo = ultimos, not incompleto
+        if not logins:
+            # El propio verificador acaba de entrar, así que un registro leído sin
+            # ningún inicio de sesión reconocible no dice que nadie entrara: el
+            # equipo no los anota o los escribe con palabras que no conocemos.
+            # No se afirma "sin accesos" de nadie.
+            self._log_completo = False
+            partes.append("no se reconocen inicios de sesión en el registro: "
+                          "no se puede saber quién entró")
+            return " | ".join(partes), None
         return " | ".join(partes), (usuarios_login if not incompleto else None)
 
     def _buscar_creacion_usuarios(self, login_id, nombres, hora_equipo_txt, dias=365, tope=20000):
@@ -3012,9 +3022,8 @@ class DahuaNetSDKManager:
                        if not ip.startswith(("0.", "127."))]
                 desde = ips[0] if ips else ("P2P/local" if "127.0.0." in texto else "")
                 cabecera = f"{op} {txt(it.szLogContext)}".lower()
-                if any(p in cabecera for p in ("login", "logged in", "conectado", "inicio de sesi")) \
-                        and not any(p in cabecera for p in ("logout", "desconex", "desconect", "fall",
-                                                            "fail", "remot")):
+                if any(p in cabecera for p in _PALABRAS_LOGIN) \
+                        and not any(p in cabecera for p in _PALABRAS_LOGOUT + ("fall", "fail", "remot")):
                     m = re.search(r"(?:Nombre(?: Usr)?|Username)\s*:\s*([^\s\\\"]+)", texto)
                     ultimo_login = (fecha, desde, m.group(1) if m else txt(it.szOperator))
                     continue
@@ -5221,7 +5230,11 @@ def _auditar_usuarios(lista, ultimos_logins, log_completo, creados=None):
             obs.append("su contraseña aparece en la consulta"
                        + (f" ({u['clave_formato']})" if u.get("clave_formato") else ""))
         es_admin = "admin" in u["grupo"].lower()
-        if ultimos_logins is not None and log_completo and not ultimo:
+        # Solo se afirma "sin accesos" si se leyó toda la semana y el registro
+        # trae inicios de sesión de alguien (un registro sin ninguno no sirve
+        # para saberlo: el propio verificador acaba de entrar).
+        se_sabe = ultimos_logins is not None and log_completo and bool(ultimos_logins)
+        if se_sabe and not ultimo:
             obs.append("administrador sin accesos en 7 días" if es_admin else "sin accesos en 7 días")
         if u.get("multisesion"):
             obs.append("permite sesiones simultáneas")
@@ -5233,7 +5246,9 @@ def _auditar_usuarios(lista, ultimos_logins, log_completo, creados=None):
             "creado": (f"{alta[0]:%d/%m/%Y %H:%M}" + (f" desde {alta[1]}" if alta[1] else "")
                        if alta and alta[0] else "no figura en el registro"),
             "ultimo": (f"{ultimo[0]:%d/%m %H:%M}" + (f" desde {ultimo[1]}" if ultimo[1] else "")
-                       if ultimo else ("—" if ultimos_logins is not None else "no leído")),
+                       if ultimo else ("—" if se_sabe else
+                                       "no se pudo determinar" if ultimos_logins is not None
+                                       else "no leído")),
             "obs": "; ".join(obs) or "—",
         })
     return filas
@@ -12068,6 +12083,13 @@ def _agregar_tabla_usuarios(documento, dev):
 
 
 _PALABRAS_FALLO_LOGIN = ("fail", "fall", "error", "lock", "bloque", "incorrect", "invalid", "inválid")
+# Inicio y cierre de sesión en el registro del equipo, en inglés y en castellano.
+# Visto real 12/12/2026: ITC413 con firmware en castellano anota "Iniciar sesión"
+# y "Cerrar sesión"; otros "Usuario conectado." / "Desconex. usuario" o
+# "User logged in." / "Logout".
+_PALABRAS_LOGIN = ("login", "log in", "logged in", "logon", "conectado",
+                   "inicio de sesi", "inicio sesi", "iniciar sesi")
+_PALABRAS_LOGOUT = ("logout", "log out", "desconex", "desconect", "cierre", "cerrar sesi")
 
 
 def _fecha_corta(fecha):
@@ -12104,11 +12126,10 @@ def _accesos_desde_internet(evidencia, sesiones_txt=None):
             m = re.search(r"(?:Nombre(?: Usr| de usuario)?|Username|User Name)\s*:\s*([^\s\\\"]+)",
                           detalle)
             usuario = (m.group(1) if m else operador).strip()
-            es_sesion = any(p in cabecera for p in ("login", "log in", "logged in", "logon",
-                                                    "conectado", "inicio de sesi"))
+            es_sesion = any(p in cabecera for p in _PALABRAS_LOGIN)
             if "remot" in op:  # "Info remoto: Canal 9 Usuario conectado" = una cámara
                 continue
-            salida = any(p in op for p in ("logout", "log out", "desconex", "desconect", "cierre"))
+            salida = any(p in op for p in _PALABRAS_LOGOUT)
             fallo = any(p in cabecera for p in _PALABRAS_FALLO_LOGIN)
             texto_ips = f"{contexto} {detalle}"
         else:

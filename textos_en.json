@@ -3043,5 +3043,7 @@
 "¿Comprobar igualmente?": "Check anyway?",
 ": es la IP pública de la misma red en la que está este PC. Comprobarla desde aquí es como mirar desde dentro de casa si la puerta de la calle está abierta: contesta el router de esta red por dentro, no lo que vería alguien desde Internet. Puede salir todo cerrado aunque esté abierto, o abierta la página del router en lugar de la del equipo. Para saber cómo se ve de verdad, repite la comprobación desde otra conexión, por ejemplo conectando este PC a los datos del móvil.": ": it is the public IP of the same network this PC is on. Checking it from here is like looking from inside the house to see whether the front door is open: the router of this network answers from the inside, not what someone on the Internet would see. Everything may look closed even if it is open, or the router's page may show up instead of the device's. To know how it really looks, repeat the check from another connection, for example by connecting this PC to your phone's mobile data.",
 "Resultado NO FIABLE (no es un fallo del equipo):": "UNRELIABLE result (not a fault of the device):",
-"IP pública de la red de este PC: desde aquí NO se ve lo que ve internet": "Public IP of this PC's network: from here you do NOT see what the internet sees"
+"IP pública de la red de este PC: desde aquí NO se ve lo que ve internet": "Public IP of this PC's network: from here you do NOT see what the internet sees",
+"no se pudo determinar": "could not be determined",
+"no se reconocen inicios de sesión en el registro: no se puede saber quién entró": "no logins recognised in the log: it is not possible to tell who signed in"
 }
