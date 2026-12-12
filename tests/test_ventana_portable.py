@@ -599,3 +599,56 @@ class SinMetodosRepetidos(unittest.TestCase):
                            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
                 repetidos = {n for n in nombres if nombres.count(n) > 1}
                 self.assertFalse(repetidos, f"{archivo}: {clase.name} repite {repetidos}")
+
+
+class AbrirEnNavegador(unittest.TestCase):
+    """Clic derecho «Abrir en el navegador» (12/12/2026): la URL por IP y la serie P2P."""
+
+    def test_url_por_ip(self):
+        self.assertEqual(vp.url_web_de_fila(red()), "http://192.168.1.20")
+        self.assertEqual(vp.url_web_de_fila(red(puerto_http="8080")), "http://192.168.1.20:8080")
+        ip = {"ip": "203.0.113.5", "origen": "ip", "puerto_pedido": None,
+              "puertos_abiertos": {37777: "NetSDK", 443: "HTTPS"}}
+        self.assertEqual(vp.url_web_de_fila(ip), "https://203.0.113.5")
+        ip["web"] = "8443: Login to X"
+        self.assertEqual(vp.url_web_de_fila(ip), "https://203.0.113.5:8443")
+        self.assertEqual(vp.url_web_de_fila(
+            {"ip": "203.0.113.5", "puerto_pedido": 37777,
+             "puertos_abiertos": {37777: "NetSDK"}}), "http://203.0.113.5")
+
+    def test_sin_ip_solo_p2p(self):
+        f = portable.fila_de_serial({"sn": "AB12CD34EF56", "estado": "en_linea"})
+        self.assertIsNone(vp.url_web_de_fila(f))
+        self.assertEqual(vp.serie_para_p2p(f), "AB12CD34EF56")
+        self.assertIsNone(vp.serie_para_p2p(red(serial="")))
+        self.assertIsNone(vp.url_web_de_fila(None))
+
+    def test_p2p_reusa_el_tunel_y_lo_cierra(self):
+        """La ventana no abre un túnel suyo: llama a netsd._abrir_web_p2p con la
+        contraseña ya pedida y un esperar_cierre que vuelve al cerrar el aviso."""
+        llamada = {}
+
+        def falso(serial, usuario, tras_auditar=True, password=None, esperar_cierre=None,
+                  sin_clave_primero=False):
+            llamada.update(serial=serial, usuario=usuario, password=password)
+            return "http://127.0.0.1:5000/"
+
+        try:
+            v = vp.VentanaPortable(iniciar_sdk=False)
+        except vp.tk.TclError:
+            self.skipTest("sin pantalla")
+        try:
+            with mock.patch.object(netsd, "_ruta_dhfwd", return_value="dh-fwd.exe"), \
+                    mock.patch.object(netsd, "_abrir_web_p2p", side_effect=falso), \
+                    mock.patch.object(vp.simpledialog, "askstring",
+                                      side_effect=["admin", "secreta"]):
+                v.abrir_web_p2p("AB12CD34EF56")
+                fin = time.time() + 5
+                while (v.ocupado or v.tunel_web) and time.time() < fin:
+                    v.update()
+                    time.sleep(0.02)
+            self.assertEqual(llamada, {"serial": "AB12CD34EF56", "usuario": "admin",
+                                       "password": "secreta"})
+            self.assertIsNone(v.tunel_web)
+        finally:
+            v.destroy()

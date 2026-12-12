@@ -515,6 +515,8 @@ class VentanaPortable(tk.Tk):
         barra.pack(side="right", fill="y")
         self.tabla.pack(fill="both", expand=True)
         self.tabla.bind("<<TreeviewSelect>>", lambda e: self._mostrar_detalle())
+        self.tabla.bind("<Button-3>", self._menu_fila)
+        self.tunel_web = None   # (serie, Event que lo cierra) mientras está abierto
         self.lbl_vacia = tk.Label(marco, text="Elige a la izquierda qué verificar.",
                                   bg="white", fg="#888", font=("Segoe UI", 11))
         self.lbl_vacia.place(relx=0.5, rely=0.45, anchor="center")
@@ -632,6 +634,113 @@ class VentanaPortable(tk.Tk):
         self.btn_revisar_ip.configure(state="normal" if ip_para_revisar(fila) else "disabled")
         if fila:
             self._escribir_detalle(texto_detalle(fila))
+
+    def _menu_fila(self, evento):
+        """Clic derecho en un equipo (pedido 12/12/2026): «Abrir en el navegador», por su
+        IP y puerto web o, si solo tiene serie, por el túnel P2P de siempre (dh-fwd)."""
+        item = self.tabla.identify_row(evento.y)
+        if not item or item not in self.por_item:
+            return
+        if item not in self.tabla.selection():
+            self.tabla.selection_set(item)
+            self.tabla.focus(item)
+            self._mostrar_detalle()
+        fila = self.por_item[item]
+        url, serie = url_web_de_fila(fila), serie_para_p2p(fila)
+        menu = tk.Menu(self, tearoff=0)
+        if url:
+            menu.add_command(label=f"🌐 Abrir en el navegador ({url})",
+                             command=lambda: self.abrir_web_ip(url))
+        if serie:
+            menu.add_command(label=f"🔗 Abrir en el navegador por P2P (serie {serie})",
+                             command=lambda: self.abrir_web_p2p(
+                                 serie, sin_clave=fila.get("p2pwn") == "VULNERABLE"))
+        if not url and not serie:
+            menu.add_command(label="Sin IP ni serie: no se puede abrir", state="disabled")
+        try:
+            menu.tk_popup(evento.x_root, evento.y_root)
+        finally:
+            menu.grab_release()
+
+    def abrir_web_ip(self, url):
+        self._log(f"\n[i] Abriendo {url} en el navegador...\n")
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            messagebox.showerror("Abrir en el navegador", f"No se pudo abrir {url}: {e}",
+                                 parent=self)
+
+    def abrir_web_p2p(self, serie, sin_clave=False):
+        """La web del equipo por P2P: netsd._abrir_web_p2p (túnel dh-fwd a 127.0.0.1, el
+        mismo de la consola). Queda abierto hasta pulsar «Cerrar el túnel» en el aviso."""
+        ns = _ns()
+        if self.tunel_web:
+            messagebox.showinfo("Abrir por P2P", f"Ya hay un túnel web abierto (serie "
+                                f"{self.tunel_web[0]}). Ciérralo antes de abrir otro.",
+                                parent=self)
+            return
+        if not ns._ruta_dhfwd():
+            messagebox.showerror("Abrir por P2P", "Falta bin\\dh-fwd.exe: sin él no se "
+                                 "puede abrir el túnel P2P.", parent=self)
+            return
+        usuario = simpledialog.askstring("Abrir por P2P", f"Usuario del equipo {serie}:",
+                                         initialvalue="admin", parent=self)
+        if not usuario:
+            return
+        password = simpledialog.askstring("Abrir por P2P", f"Contraseña de {usuario} en "
+                                          f"{serie}:", show="*", parent=self)
+        if password is None:
+            return
+        cerrar = threading.Event()
+
+        def esperar_cierre(url):
+            self._en_ventana(lambda: self._aviso_tunel_abierto(serie, url, cerrar))
+            cerrar.wait()
+
+        def tarea():
+            try:
+                return ns._abrir_web_p2p(serie, usuario.strip(), tras_auditar=False,
+                                         password=password, esperar_cierre=esperar_cierre,
+                                         sin_clave_primero=sin_clave)
+            finally:   # también si falla: se puede volver a abrir
+                self._en_ventana(lambda: setattr(self, "tunel_web", None))
+
+        def fin(url):
+            if not url:
+                self._registro_visible()
+                messagebox.showwarning("Abrir por P2P", f"No se pudo abrir la web de {serie} "
+                                       "por P2P. El motivo está en el registro.", parent=self)
+
+        if self._trabajar(f"Abriendo por P2P la web de {serie}", tarea, fin):
+            self.tunel_web = (serie, cerrar)
+
+    def _registro_visible(self):
+        if not self.marco_registro.winfo_ismapped():
+            self._registro()
+
+    def _aviso_tunel_abierto(self, serie, url, cerrar):
+        """Ventanita mientras el túnel está abierto: su botón (o cerrarla) lo cierra."""
+        v = tk.Toplevel(self)
+        v.title("Túnel P2P abierto")
+        v.configure(bg="white")
+        v.transient(self)
+        v.resizable(False, False)
+        tk.Label(v, text=f"La web de {serie} está abierta en el navegador por P2P:",
+                 bg="white", font=("Segoe UI", 10, "bold")).pack(padx=16, pady=(14, 4))
+        enlace = tk.Label(v, text=url, bg="white", fg="#1f6feb", cursor="hand2",
+                          font=("Segoe UI", 10, "underline"))
+        enlace.pack(padx=16)
+        enlace.bind("<Button-1>", lambda e: webbrowser.open(url))
+        tk.Label(v, text="El túnel sigue abierto mientras esta ventana esté abierta.\n"
+                         "Al terminar, ciérralo aquí.", bg="white", fg="#555",
+                 font=("Segoe UI", 9), justify="center").pack(padx=16, pady=(8, 10))
+
+        def cerrar_tunel():
+            cerrar.set()
+            v.destroy()
+
+        self._boton(v, "✖ Cerrar el túnel", cerrar_tunel, primario=True).pack(pady=(0, 14))
+        v.protocol("WM_DELETE_WINDOW", cerrar_tunel)
 
     def revisar_ip_de_fila(self):
         """«🌐 Revisar su IP pública» (pedido 11/12/2026): la IP pública que se vio por el
@@ -1473,6 +1582,12 @@ class VentanaPortable(tk.Tk):
         if self.ocupado and not messagebox.askyesno(
                 "Cerrar", "Hay una comprobación en marcha. ¿Cerrar igual?", parent=self):
             return
+        if self.tunel_web:   # que dh-fwd no quede suelto al cerrar la ventana
+            self.tunel_web[1].set()
+            fin = time.monotonic() + 3
+            while self.ocupado and time.monotonic() < fin:
+                self.update()
+                time.sleep(0.05)
         self._quitar_puentes()
         try:
             if self.sdk:
@@ -1480,6 +1595,42 @@ class VentanaPortable(tk.Tk):
         except Exception:
             pass
         self.destroy()
+
+
+_PUERTOS_HTTPS = (443, 8443)
+
+
+def _puerto_de_texto(texto):
+    m = re.match(r"\s*(\d{1,5})\b", str(texto or ""))
+    return int(m.group(1)) if m else None
+
+
+def url_web_de_fila(fila):
+    """La web del equipo por su IP, o None si la fila no tiene IP. El puerto: el que dio
+    la web sin contraseña («80: Login to …»), el HTTP que dijo el broadcast, o uno web
+    que se vio abierto; si no, el 80. 443 y 8443 van por https."""
+    if not fila:
+        return None
+    ip = fila.get("ip") or fila.get("host")
+    if not ip:
+        return None
+    abiertos = fila.get("puertos_abiertos") or {}
+    web = [p for p in (fila.get("puerto_pedido"), 80, 8080, 443, 8443)
+           if p and p in abiertos and "NetSDK" not in str(abiertos[p])]
+    puerto = (_puerto_de_texto(fila.get("web")) or _puerto_de_texto(fila.get("puerto_http"))
+              or (web[0] if web else 80))
+    https = puerto in _PUERTOS_HTTPS
+    esquema = "https" if https else "http"
+    if ":" in ip and not ip.startswith("["):
+        ip = f"[{ip}]"   # IPv6
+    defecto = 443 if https else 80
+    return f"{esquema}://{ip}" + ("" if puerto == defecto else f":{puerto}")
+
+
+def serie_para_p2p(fila):
+    """La serie con la que abrir su web por P2P, o None."""
+    serie = str((fila or {}).get("serial") or "").strip()
+    return serie if serie and serie.upper() not in ("N/D", "—") else None
 
 
 def _texto_buscable(fila):

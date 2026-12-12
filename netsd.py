@@ -13053,19 +13053,26 @@ def _token_web_temporal(ip, puerto_sdk, usuario, password):
     return None
 
 
-def _abrir_web_p2p(serial, usuario, tras_auditar=True):
+def _abrir_web_p2p(serial, usuario, tras_auditar=True, password=None, esperar_cierre=None,
+                   sin_clave_primero=False):
     """Abre la interfaz web de un equipo P2P en el navegador, levantando un
     túnel dh-fwd que reenvía a 127.0.0.1 los puertos web (80/443), NetSDK
     (37777) y RTSP (554) del equipo —igual que hace SmartPSS Lite— y abriendo
     la URL con los parámetros rtspport/tcpport para que también funcione el
-    video en vivo. El túnel queda abierto hasta que el usuario pulsa Enter."""
+    video en vivo. El túnel queda abierto hasta que el usuario pulsa Enter.
+    La ventana del verificador (clic derecho, «Abrir en el navegador», 12/12/2026)
+    pasa 'password' ya pedida y 'esperar_cierre(url)', que vuelve cuando se pulsa
+    «Cerrar el túnel»: en vez del Enter de la consola. Devuelve la URL si el túnel
+    llegó a abrirse, o None. 'sin_clave_primero': el equipo ya dio P2P sin contraseña
+    (p2pwn VULNERABLE), se prueba antes el canal sin credenciales."""
     import tempfile
     exe = _ruta_dhfwd()
     if not exe:
         print("[-] dh-fwd no disponible (falta bin/dh-fwd.exe); no se puede abrir la web P2P.")
         return
-    password = leer_password_con_asteriscos(
-        f"Contraseña de {usuario} en {serial} (se muestra como *): ")
+    if password is None:
+        password = leer_password_con_asteriscos(
+            f"Contraseña de {usuario} en {serial} (se muestra como *): ")
 
     # Puertos web REALES del equipo (según la nube). Muchos equipos tienen la
     # web solo en HTTP (sin HTTPS) y/o el NetSDK fuera del 37777: reenviar a
@@ -13100,12 +13107,24 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
     # Se consulta una sola vez si la nube ve el equipo online, para no rendirse
     # cuando dh-fwd dice "doesn't exist" en frío aunque el equipo esté conectado.
     estado_nube = {"online": "?"}
-    for perfil in _nube_del_serial(serial):
+    # Canal P2P sin credenciales (--type 0) si ya se vio que el equipo lo acepta, o si
+    # con credenciales no abrió: visto real 12/12/2026 con 3A01733PAG00097, la web por
+    # --type 0 cargaba y por --type 1 no. La web pide igual su usuario y contraseña.
+    intentos = [(p, sin_clave_primero or (serial, p) in _CANAL_SIN_AUTH)
+                for p in _nube_del_serial(serial)]
+    while intentos:
+        perfil, sin_auth = intentos.pop(0)
         nube = "Dolink/DMSS" if perfil == "dmss" else "easy4ip/SmartPSS"
-        print(f"[i] Abriendo túnel web para {serial} (nube {nube}, puede tardar unos segundos)...")
+        print(f"[i] Abriendo túnel web para {serial} (nube {nube}"
+              f"{', canal sin credenciales' if sin_auth else ''}, puede tardar unos segundos)...")
         log_path = os.path.join(tempfile.gettempdir(), f"dh_web_{p_http}.log")
-        entorno = dict(os.environ)
-        entorno["DH_FWD_PW"] = password
+        if sin_auth:
+            entorno = {k: v for k, v in os.environ.items() if k != "DH_FWD_PW"}
+            tipo = ["--type", "0"]
+        else:
+            entorno = dict(os.environ)
+            entorno["DH_FWD_PW"] = password
+            tipo = ["--username", usuario, "--type", "1"]
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
 
         def _lanzar_web(extra_args):
@@ -13125,7 +13144,7 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
                 # 20/10/2026): con el pool, conexiones nuevas recibían bytes de
                 # respuestas anteriores (BadStatusLine) o se quedaban colgadas,
                 # y la web no terminaba de cargar.
-                cmd = ([exe, serial, "--app", perfil, "--username", usuario, "--type", "1",
+                cmd = ([exe, serial, "--app", perfil, *tipo,
                         "--port", spec, "--pool", "0", "-y"] + list(extra_args))
                 log_f = open(log_path, "w", encoding="utf-8", errors="ignore")
                 proc_l = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_f,
@@ -13232,6 +13251,11 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
                     pass
                 if listo == "sin_equipo":
                     nubes_sin_equipo += 1
+                elif not sin_auth:
+                    print(f"[i] Con credenciales no abrió por {nube}; pruebo el canal sin "
+                          "credenciales...")
+                    intentos.insert(0, (perfil, True))
+                    time.sleep(2)
                 else:
                     print(f"[i] La nube {nube} no abrió; probando la otra...")
                 continue
@@ -13300,6 +13324,8 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
         elif hilo_token is not None:
             print("[i] El equipo no dio token de sesión: la web pedirá usuario y contraseña "
                   "(el motivo queda en logs\\dahua_auditor.log).")
+        if sin_auth:
+            _CANAL_SIN_AUTH.add((serial, perfil))   # la próxima vez, directo
         print(f"[✔] Túnel web listo. Abriendo el navegador en:\n    {url_mostrar}")
         if usar_https:
             print("    (acepta el aviso de certificado del navegador; es el cert del propio equipo.)")
@@ -13356,7 +13382,10 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
         vigia = threading.Thread(target=_vigilar_tunel, daemon=True)
         vigia.start()
         try:
-            input("\n>> Navegá en el equipo. Cuando termines, presioná Enter para cerrar el túnel web... ")
+            if esperar_cierre:
+                esperar_cierre(url_mostrar)
+            else:
+                input("\n>> Navegá en el equipo. Cuando termines, presioná Enter para cerrar el túnel web... ")
         finally:
             terminar.set()
             if proxy_parar:
@@ -13378,7 +13407,7 @@ def _abrir_web_p2p(serial, usuario, tras_auditar=True):
             except Exception:
                 pass
         print("[i] Túnel web cerrado.")
-        return
+        return url_mostrar
 
     if nubes_sin_equipo == 2:
         print(f"[-] Ninguna de las dos nubes encuentra el equipo {serial}. Revisá que el "
