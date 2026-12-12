@@ -88,6 +88,10 @@ import logging.handlers
 # diagnosticar después. La consola no cambia.
 log = logging.getLogger("dahua_auditor")
 
+# Grabación y días guardados de un equipo sin tarjeta SD ni disco: no hay qué buscar.
+_NO_APLICA_SIN_ALMACENAMIENTO = ("No aplica: sin tarjeta SD/disco instalado, el equipo no guarda "
+                                 "grabaciones propias (si se graba, es en un grabador o NAS aparte)")
+
 # Marca de "la búsqueda de grabaciones falló" (distinto de "no hubo grabación").
 _CONSULTA_FALLIDA = object()
 _MSG_ENLACE_PERDIDO = "conexión con el equipo perdida (túnel inestable)"
@@ -3063,6 +3067,8 @@ class DahuaNetSDKManager:
         if not ok:
             if self._sin_archivos_de_grabacion():
                 return f"Sin grabaciones guardadas en el canal {canal}"
+            if self._sin_almacenamiento():
+                return _NO_APLICA_SIN_ALMACENAMIENTO
             return f"No disponible ({self.netclient.GetLastErrorMessage()})"
         inicios = []
         for i in range(cantidad):
@@ -3322,6 +3328,12 @@ class DahuaNetSDKManager:
                 error = error_inst or error
 
         if parametros is None:
+            # Visto real 12/12/2026 (IPC de 2016, firmware 2.460): getDeviceAllInfo da
+            # «Unknown error» 268959743 sin tarjeta SD, pero storage.getDeviceNames
+            # responde {"list": null}: el equipo no tiene ningún almacenamiento.
+            nombres, _ = self._rpc_web(login_id, "storage.getDeviceNames")
+            if isinstance(nombres, dict) and "list" in nombres and not nombres.get("list"):
+                return "Sin tarjeta SD/disco instalado"
             return (f"No se pudo leer (puede tener tarjeta SD/disco; "
                     f"{motivo_anterior}; vía web: {error})")
 
@@ -3738,6 +3750,13 @@ class DahuaNetSDKManager:
             except OSError:
                 pass
 
+    def _sin_almacenamiento(self):
+        """True si el almacenamiento leído en esta auditoría dice que el equipo no
+        tiene tarjeta SD ni disco (lo deja _leer_almacenamiento en
+        self._almacenamiento_leido)."""
+        return str(getattr(self, "_almacenamiento_leido", "") or "").startswith(
+            ("Sin tarjeta SD/disco", "Sin discos reportados"))
+
     def _sin_archivos_de_grabacion(self):
         """True si el último error del SDK es 'no hay archivos' (búsqueda vacía)
         y no un fallo de la consulta. Según el dhnetsdk.h, NET_NO_RECORD_FOUND
@@ -3772,6 +3791,10 @@ class DahuaNetSDKManager:
             sobrescritura = self._leer_sobrescritura(login_id)
 
             fallidos = [c for c, dt in ultimas.items() if dt is _CONSULTA_FALLIDA]
+            if len(fallidos) == len(ultimas) and self._sin_almacenamiento():
+                # Sin SD/disco la búsqueda falla (visto real: código 21, «Error occurs
+                # when verify returned data»): no es que no responda, es que no hay dónde.
+                return _NO_APLICA_SIN_ALMACENAMIENTO
             if len(fallidos) == len(ultimas):
                 return (f"No disponible (el equipo no respondió a la búsqueda de grabaciones: "
                         f"{self.netclient.GetLastErrorMessage()}) | "
@@ -4091,6 +4114,7 @@ class DahuaNetSDKManager:
                                        if camaras_ip else (None, None))
         paso("almacenamiento")
         almacenamiento_txt = ya("almacenamiento") or self._leer_almacenamiento(login_id)
+        self._almacenamiento_leido = almacenamiento_txt
         alarmas_activas_txt = self._leer_alarmas_activas(login_id, canales, estado_camaras)
         paso("grabaciones recientes")
         grabacion_txt = ya("grabacion_estado")
@@ -4349,6 +4373,7 @@ class DahuaNetSDKManager:
         multicast_txt = self._leer_multicast_config(login_id)
         bloqueo_login_txt = self._leer_politica_bloqueo_login(login_id)
         almacenamiento_txt = self._leer_almacenamiento(login_id)
+        self._almacenamiento_leido = almacenamiento_txt
         alarmas_activas_txt = self._leer_alarmas_activas(login_id, canales, estado_camaras)
         grabacion_txt = self._leer_estado_grabacion(login_id, canales, estado_camaras, hora_txt)
         capturas = (self._capturar_imagenes(login_id, canales, estado_camaras, serial)
