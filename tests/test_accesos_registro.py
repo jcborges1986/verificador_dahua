@@ -15,6 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import netsd  # noqa: E402
 
+# Usa las estructuras ctypes del NetSDK de Dahua (NET_TIME, NET_A_QUERY_DEVICE_LOG_PARAM...),
+# que no van en el repositorio: en GitHub Actions no están y estas pruebas se saltan.
+CON_NETSDK = hasattr(netsd, "NET_TIME")
+SIN_NETSDK = "NetSDK de Dahua no instalado (sus estructuras ctypes hacen falta)"
+
 AHORA = "2026-12-12 20:39:20"
 ADMIN = [{"nombre": "admin", "grupo": "admin", "permisos": "gestionar usuarios"}]
 
@@ -59,6 +64,7 @@ def _leer(eventos):
     return texto, con_login, filas[0]
 
 
+@unittest.skipUnless(CON_NETSDK, SIN_NETSDK)
 class AccesosDelRegistro(unittest.TestCase):
     def test_firmware_en_castellano(self):
         texto, con_login, fila = _leer([

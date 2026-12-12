@@ -12,6 +12,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import netsd  # noqa: E402
 
+# Usa las estructuras ctypes del NetSDK de Dahua (NET_TIME, NET_A_QUERY_DEVICE_LOG_PARAM...),
+# que no van en el repositorio: en GitHub Actions no están y estas pruebas se saltan.
+CON_NETSDK = hasattr(netsd, "NET_TIME")
+SIN_NETSDK = "NetSDK de Dahua no instalado (sus estructuras ctypes hacen falta)"
+
 ERROR_ALLINFO = ('el equipo rechazó storage.getDeviceAllInfo: {"code": 268959743, '
                  '"message": "Unknown error! error code was not set in service!"}')
 
@@ -50,6 +55,7 @@ class SinTarjetaSD(unittest.TestCase):
         g = _gestor(({"list": ["/dev/mmc0"]}, None))
         self.assertTrue(g._leer_almacenamiento_via_rpc(1, "no soportado").startswith("No se pudo leer"))
 
+    @unittest.skipUnless(CON_NETSDK, SIN_NETSDK)
     def test_grabacion_y_dias_no_aplican_sin_sd(self):
         g = _gestor(({"list": None}, None))
         g._almacenamiento_leido = "Sin tarjeta SD/disco instalado"
