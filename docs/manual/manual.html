@@ -290,6 +290,10 @@ con una IP de otra red (puede estar en el mismo cable), se avisa en el registro 
   <tr><td><span class="n">7</span></td><td>Copiar</td><td>Copia el detalle al portapapeles, para pegarlo en un correo o informe.</td></tr>
   <tr><td><span class="n">8</span></td><td>Abrir el CSV</td><td>Abre el CSV de la última comprobación (con Excel).</td></tr>
 </table>
+<p style="margin:4pt 0"><b>Clic derecho en un equipo de la tabla → «Abrir en el navegador»</b>: abre su web.
+Si se conoce su IP, va directo a ella con el puerto de su web (por https si es el 443 o el 8443). Si solo se conoce
+el número de serie, la abre <b>por P2P</b>: pide el usuario y la contraseña del equipo, abre el túnel en este PC y
+muestra un aviso con <b>«Cerrar el túnel»</b> (también se cierra al cerrar la ventana). Solo un túnel a la vez.</p>
 <h3 style="margin-top:6pt">Colores del semáforo</h3>
 <table>
   <tr><th style="width:22%">Color</th><th>Cuándo</th></tr>
@@ -396,6 +400,14 @@ informe Word y un CSV con todo lo encontrado, el nivel de riesgo y las recomenda
 <div class="nota">La auditoría <b>solo mira</b>: no cambia nada en el equipo.
 Si durante la auditoría el programa necesita algo más (por ejemplo, permiso para revisar la red desde el grabador),
 lo pregunta en un cuadro aparte.</div>
+<p>Dos casos que el informe explica en vez de dar un error:</p>
+<ul>
+  <li><b>Cámara sin tarjeta SD</b> (ni disco): el almacenamiento sale «Sin tarjeta SD/disco instalado», y la
+      grabación y los días guardados, «No aplica».</li>
+  <li><b>Último acceso de los usuarios</b>: se lee del registro del equipo (también en firmwares en castellano,
+      que anotan «Iniciar sesión»). Si el registro viene vacío o no trae ningún inicio de sesión reconocible,
+      dice <b>«no se pudo determinar»</b>, y no afirma que un usuario no haya entrado.</li>
+</ul>
 </div>
 
 <!-- 11 y 12 -->

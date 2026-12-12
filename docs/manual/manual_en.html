@@ -290,6 +290,10 @@ network answers the broadcast (it may be on the same cable), this is noted in th
   <tr><td><span class="n">7</span></td><td>Copy</td><td>Copies the details to the clipboard, to paste them into an email or report.</td></tr>
   <tr><td><span class="n">8</span></td><td>Open the CSV</td><td>Opens the CSV of the last check (with Excel).</td></tr>
 </table>
+<p style="margin:4pt 0"><b>Right-click a device in the table → «Open in the browser»</b>: opens its web page.
+If its IP is known, it goes straight to it with its web port (over https if it is 443 or 8443). If only the serial
+number is known, it opens it <b>through P2P</b>: it asks for the device's user and password, opens the tunnel on this
+PC and shows a notice with <b>«Close the tunnel»</b> (it also closes when the window is closed). One tunnel at a time.</p>
 <h3 style="margin-top:6pt">Traffic-light colors</h3>
 <table>
   <tr><th style="width:22%">Color</th><th>When</th></tr>
@@ -396,6 +400,14 @@ Word report and a CSV with everything found, the risk level and the recommendati
 <div class="nota">The audit <b>only looks</b>: it changes nothing on the device.
 If during the audit the program needs something else (for example, permission to check the network from the recorder),
 it asks in a separate box.</div>
+<p>Two cases the report explains instead of giving an error:</p>
+<ul>
+  <li><b>Camera without an SD card</b> (or disk): storage shows «No SD card/disk installed», and recording and
+      days stored, «Not applicable».</li>
+  <li><b>Users' last access</b>: read from the device's log (also on firmwares in Spanish, which log «Iniciar
+      sesión»). If the log is empty or has no recognizable login, it says <b>«could not be determined»</b>, and it
+      does not claim that a user has not logged in.</li>
+</ul>
 </div>
 
 <!-- 12 and 13 -->
