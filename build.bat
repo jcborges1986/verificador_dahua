@@ -14,8 +14,12 @@ REM    bin\dh-fwd.exe              (si lo pusiste en bin\: ver terceros\dh-fwd\L
 REM    cve_dahua.json, licencias\, version.txt
 REM  Y el portable en un solo archivo: dist\VerificadorDahua.exe (+ .sha256), para el USB
 REM  (con csc.exe; lo genera tools\generar_portable.py --exe).
-REM  Al final pregunta si preparar el .zip para la Release de GitHub: dist\Release\
-REM  VerificadorDahua_AAAAMMDD.zip y .exe de un solo archivo (+ .sha256), sin nada de Dahua.
+REM  Al final pregunta si subir a GitHub. Si: prepara el .zip y el .exe de la Release en
+REM  dist\Release\ (lo que hubiera ahi pasa a dist\Release_anteriores), los pasa por
+REM  VirusTotal (tools\publicar_release.py; clave en %LOCALAPPDATA%\DahuaAuditor\vt_api_key.txt
+REM  o en VT_API_KEY, nunca en el repo), ensena el resultado y, si le dices que si otra vez,
+REM  publica la Release en GitHub con gh (etiqueta de tools\version_info.py, p. ej. v1.0.0;
+REM  si ya existe, la sobreescribe). Si no: pregunta si preparar solo el .zip, como antes.
 REM  Los reportes, datos_pc y logs que hubiera en dist\VerificadorDahua se conservan.
 REM  Otros formatos del portable (carpeta o .zip):  python tools\generar_portable.py
 REM ============================================================
@@ -211,9 +215,18 @@ REM DLL de Dahua (no se pueden repartir; el verificador baja el NetSDK oficial a
 REM y sin cifrar los informes con tu clave. Tambien antes de devolver los datos de uso.
 set "RELEASE_DIR=dist\Release"
 set "RELEASE_OK="
+set "SUBIR_GITHUB="
 echo.
+choice /C SN /N /M "Subir a GitHub (pasa por VirusTotal y publica la Release)? [S/N]: "
+if errorlevel 2 goto preguntar_zip
+set "SUBIR_GITHUB=1"
+REM Para la Release va solo lo de esta compilacion: lo anterior se aparta (no se borra).
+python tools\publicar_release.py apartar
+goto hacer_zip
+:preguntar_zip
 choice /C SN /N /M "Preparar tambien el .zip para la Release de GitHub (sin las DLL de Dahua)? [S/N]: "
 if errorlevel 2 goto fin_release
+:hacer_zip
 python tools\generar_portable.py --release "%RELEASE_DIR%"
 if errorlevel 1 (
     echo [AVISO] No se pudo generar el .zip de la Release ^(ver arriba^).
@@ -223,6 +236,9 @@ if errorlevel 1 (
 :fin_release
 
 call :restaurar_datos
+
+set "PUBLICADO="
+if defined SUBIR_GITHUB call :subir_github
 
 echo.
 echo ============================================================
@@ -236,11 +252,77 @@ if defined PORTABLE_OK (
 )
 echo  Programa en carpeta: %DESTINO%\verificador\VerificadorDahua.exe
 if defined RELEASE_OK echo  Release de GitHub: el .zip, el .exe de un solo archivo y sus .sha256 en %RELEASE_DIR% ^(sin nada de Dahua^)
+if defined PUBLICADO echo  Publicada en GitHub: https://github.com/jcborges1986/verificador_dahua/releases/tag/%PUBLICADO%
+if defined SUBIR_GITHUB if not defined PUBLICADO echo  GitHub: NO se publico nada ^(ver arriba^).
 echo.
 echo  Otros formatos del portable (carpeta o .zip): python tools\generar_portable.py
 echo  bin\lanzador_portable.bin NO es un programa: es la pieza del portable de un solo .exe.
 echo ============================================================
 endlocal
+exit /b 0
+
+:subir_github
+REM VirusTotal y Release de GitHub (tools\publicar_release.py). Nada se publica sin que
+REM VirusTotal de el visto bueno Y sin que digas que si despues de ver el resultado.
+echo.
+echo ============================================================
+echo  Subir a GitHub: 1^) comprobaciones  2^) VirusTotal  3^) Release
+echo ============================================================
+if not defined RELEASE_OK (
+    echo [ERROR] No se genero el .zip de la Release ^(ver arriba^): no se sube nada.
+    exit /b 1
+)
+:comprobar_github
+python tools\publicar_release.py comprobar
+if errorlevel 4 goto github_falta
+if errorlevel 3 goto github_sin_push
+if errorlevel 1 goto github_falta
+goto github_virustotal
+:github_sin_push
+REM La Release apunta al commit compilado: tiene que estar ya en GitHub.
+choice /C SN /N /M "Subir main a GitHub ahora (git push origin main)? [S/N]: "
+if errorlevel 2 (
+    echo [i] Sin subir main no se puede publicar: no se sube nada.
+    exit /b 1
+)
+git push origin main
+if errorlevel 1 (
+    echo [ERROR] git push fallo ^(ver arriba^): no se sube nada.
+    exit /b 1
+)
+goto comprobar_github
+:github_falta
+echo [ERROR] No se puede subir a GitHub ^(ver arriba^): no se sube nada.
+exit /b 1
+:github_virustotal
+echo.
+echo [i] Pasando el .exe y el .zip por VirusTotal: puede tardar varios minutos...
+python tools\publicar_release.py analizar
+if errorlevel 1 (
+    echo [!] VirusTotal no dio el visto bueno ^(ver arriba^): NO se publica.
+    echo     Resultado en dist\virustotal_*.json; notas en dist\notas_release.md.
+    exit /b 1
+)
+set "ETIQUETA="
+for /f "delims=" %%E in ('python tools\publicar_release.py etiqueta') do set "ETIQUETA=%%E"
+if not defined ETIQUETA (
+    echo [ERROR] No pude leer la version de tools\version_info.py: no se publica.
+    exit /b 1
+)
+echo.
+echo  Notas de la Release: dist\notas_release.md ^(revisalas si quieres antes de seguir^)
+echo  Si la Release %ETIQUETA% ya existe, se sobreescribe ^(etiqueta, archivos y notas^).
+choice /C SN /N /M "Publicar ahora la Release %ETIQUETA% en GitHub con estos archivos? [S/N]: "
+if errorlevel 2 (
+    echo [i] No se publica. Para hacerlo luego: python tools\publicar_release.py publicar
+    exit /b 0
+)
+python tools\publicar_release.py publicar --etiqueta %ETIQUETA%
+if errorlevel 1 (
+    echo [ERROR] La publicacion fallo ^(ver arriba^).
+    exit /b 1
+)
+set "PUBLICADO=%ETIQUETA%"
 exit /b 0
 
 :restaurar_datos

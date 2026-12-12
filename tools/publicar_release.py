@@ -10,11 +10,21 @@ Dos pasos, para que nada se publique sin mirar el resultado:
           notas_release.md           las notas de la Release, con huellas y VirusTotal al día
         No publica nada.
 
-    python tools\\publicar_release.py publicar --etiqueta v1.0.0
+    python tools\\publicar_release.py publicar [--etiqueta v1.0.0]
         Solo si «analizar» dio OK para ESOS MISMOS archivos (mismas huellas) y si el commit
         con el que se compiló (dist\\VerificadorDahua\\version.txt) ya está en origin/main.
         Si la etiqueta ya tiene Release, la sobreescribe (mueve la etiqueta a ese commit,
-        cambia los archivos y las notas); si no, crea la Release.
+        cambia los archivos y las notas); si no, crea la Release. Sin --etiqueta, la de
+        la versión de tools\\version_info.py (VERSION = (1, 0, 0, 0) -> v1.0.0).
+
+Y para build.bat (al final pregunta si subir a GitHub y, si sí, hace todo esto):
+
+    python tools\\publicar_release.py comprobar   ¿gh con sesión, clave de VirusTotal y el
+                                                 commit compilado en origin/main? (3 = falta
+                                                 subir main)
+    python tools\\publicar_release.py apartar     mueve lo que haya en dist\\Release a
+                                                 dist\\Release_anteriores (no borra nada)
+    python tools\\publicar_release.py etiqueta    escribe la etiqueta por defecto (v1.0.0)
 
 Se bloquea si Microsoft Defender lo detecta (es el antivirus que verán casi todos los que
 lo descarguen) o si lo detectan más antivirus que el límite (--max-exe, --max-zip; la
@@ -317,6 +327,69 @@ def commit_compilado(dist=DIST, ejecutar=_ejecutar):
     return r.stdout.strip()
 
 
+def etiqueta_por_defecto():
+    """v<mayor>.<menor>.<parche> de tools/version_info.py (la versión que lleva el .exe)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import version_info
+    return "v" + ".".join(str(n) for n in version_info.VERSION[:3])
+
+
+def apartar_anteriores(carpeta=RELEASE, escribir=print):
+    """Mueve todo lo que haya en dist\\Release a dist\\Release_anteriores (si un nombre ya
+    está allí, le añade _2, _3...): así la Release nueva va sola y no se borra nada."""
+    if not os.path.isdir(carpeta):
+        return 0
+    destino = os.path.join(os.path.dirname(carpeta), "Release_anteriores")
+    movidos = 0
+    for nombre in sorted(os.listdir(carpeta)):
+        os.makedirs(destino, exist_ok=True)
+        base, ext = os.path.splitext(nombre)
+        if ext == ".sha256":
+            base, ext2 = os.path.splitext(base)
+            ext = ext2 + ext
+        nuevo, n = os.path.join(destino, nombre), 1
+        while os.path.exists(nuevo):
+            n += 1
+            nuevo = os.path.join(destino, f"{base}_{n}{ext}")
+        os.replace(os.path.join(carpeta, nombre), nuevo)
+        movidos += 1
+    if movidos:
+        escribir(f"[i] {movidos} archivo(s) de compilaciones anteriores movidos a {destino}.")
+    return movidos
+
+
+def paso_comprobar(args, gh=None, ejecutar=_ejecutar):
+    """Antes de gastar tiempo en VirusTotal: ¿gh instalado y con sesión? ¿Clave de
+    VirusTotal? ¿El commit compilado ya está en origin/main? 0 = todo bien; 3 = solo falta
+    subir main (build.bat ofrece hacerlo); Error con lo que falta si no."""
+    faltan = []
+    try:
+        gh = gh or _ruta_gh()
+    except Error:
+        gh = None
+        faltan.append("GitHub CLI (gh): instálalo con «winget install GitHub.cli»")
+    if gh and ejecutar([gh, "auth", "status"]).returncode != 0:
+        faltan.append("sesión de gh: ejecuta «gh auth login»")
+    try:
+        clave_api()
+    except Error as ex:
+        faltan.append(str(ex).rstrip("."))
+    if faltan:
+        raise Error("Para subir a GitHub falta: " + "; ".join(faltan) + ".")
+    commit = commit_compilado(os.path.dirname(args.carpeta), ejecutar)
+    cambios = ejecutar(["git", "status", "--porcelain", "--untracked-files=no"])
+    if cambios.returncode == 0 and cambios.stdout.strip():
+        print("[!] Hay cambios sin commit en el repositorio: la Release apuntará al commit "
+              f"{commit[:7]}, que no los tiene.")
+    print(f"[i] gh con sesión y clave de VirusTotal guardada. Compilado con {commit[:7]}; "
+          f"etiqueta {etiqueta_por_defecto()}.")
+    ejecutar(["git", "fetch", "-q", "origin", "main"])
+    if ejecutar(["git", "merge-base", "--is-ancestor", commit, "origin/main"]).returncode != 0:
+        print(f"[!] El commit {commit[:7]} todavía no está en GitHub (origin/main).")
+        return 3
+    return 0
+
+
 # ---------------------------------------------------------------- pasos
 
 def ruta_informe(nombre, dist=DIST):
@@ -356,8 +429,13 @@ def paso_analizar(args, peticion=_peticion, dormir=time.sleep, gh=None, ejecutar
     if motivos:
         print("\n[!] NO SE PUEDE PUBLICAR: " + "; ".join(motivos) + ".")
         return 1
+    detecciones = res["exe"]["detectan"] + res["zip"]["detectan"]
+    if detecciones:
+        print(f"\n[!] OJO: hay detecciones (.exe {res['exe']['detectan']} de "
+              f"{res['exe']['total']}, .zip {res['zip']['detectan']} de {res['zip']['total']}; "
+              "lista arriba). Están dentro del límite, pero míralas antes de publicar.")
     print("\n[OK] Pasa la revisión de VirusTotal. Para publicar: "
-          "python tools\\publicar_release.py publicar --etiqueta vX.Y.Z")
+          "python tools\\publicar_release.py publicar")
     return 0
 
 
@@ -384,7 +462,7 @@ def paso_publicar(args, gh=None, ejecutar=_ejecutar):
                     "sube main antes de publicar.")
     gh = gh or _ruta_gh()
     archivos = [datos[e] + s for e in ("exe", "zip") for s in ("", ".sha256")]
-    etiqueta = args.etiqueta
+    etiqueta = getattr(args, "etiqueta", None) or etiqueta_por_defecto()
     existe = ejecutar([gh, "release", "view", etiqueta, "--json", "assets",
                        "-q", "[.assets[].name]"])
 
@@ -426,11 +504,22 @@ def main(argv=None):
     a.add_argument("--max-exe", type=int, default=MAX_EXE)
     a.add_argument("--max-zip", type=int, default=MAX_ZIP)
     pub = sub.add_parser("publicar", help="publicar en GitHub lo ya analizado")
-    pub.add_argument("--etiqueta", required=True)
-    for s in (a, pub):
+    pub.add_argument("--etiqueta", help="por defecto, la de tools\\version_info.py")
+    com = sub.add_parser("comprobar", help="¿gh, clave de VirusTotal y commit en GitHub?")
+    apa = sub.add_parser("apartar", help="mover dist\\Release a dist\\Release_anteriores")
+    sub.add_parser("etiqueta", help="escribir la etiqueta por defecto")
+    for s in (a, pub, com, apa):
         s.add_argument("--carpeta", default=RELEASE, help=argparse.SUPPRESS)
     args = p.parse_args(argv)
     try:
+        if args.paso == "etiqueta":
+            print(etiqueta_por_defecto())
+            return 0
+        if args.paso == "apartar":
+            apartar_anteriores(args.carpeta)
+            return 0
+        if args.paso == "comprobar":
+            return paso_comprobar(args)
         return paso_analizar(args) if args.paso == "analizar" else paso_publicar(args)
     except Error as ex:
         print(f"[!] {ex}")

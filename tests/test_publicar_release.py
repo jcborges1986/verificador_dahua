@@ -284,5 +284,73 @@ class Clave(unittest.TestCase):
             self.assertEqual(pr.clave_api(), CLAVE)
 
 
+class Etiqueta(unittest.TestCase):
+    def test_sale_de_version_info(self):
+        import version_info
+        esperada = "v" + ".".join(map(str, version_info.VERSION[:3]))
+        self.assertEqual(pr.etiqueta_por_defecto(), esperada)
+
+
+
+class Apartar(ConCarpeta):
+    def test_mueve_todo_sin_borrar(self):
+        anteriores = os.path.join(self.dist, "Release_anteriores")
+        os.makedirs(anteriores)
+        with open(os.path.join(anteriores, f"{NOMBRE}.exe"), "wb") as f:
+            f.write(b"de antes")
+        self.assertEqual(pr.apartar_anteriores(self.carpeta, escribir=lambda *_: None), 4)
+        self.assertEqual(os.listdir(self.carpeta), [])
+        self.assertEqual(sorted(os.listdir(anteriores)),
+                         sorted([f"{NOMBRE}.exe", f"{NOMBRE}_2.exe", f"{NOMBRE}.exe.sha256",
+                                 f"{NOMBRE}.zip", f"{NOMBRE}.zip.sha256"]))
+        with open(os.path.join(anteriores, f"{NOMBRE}.exe"), "rb") as f:
+            self.assertEqual(f.read(), b"de antes")
+
+    def test_sin_carpeta(self):
+        self.assertEqual(pr.apartar_anteriores(os.path.join(self.dist, "no"), print), 0)
+
+
+class Comprobar(ConCarpeta):
+    def _args(self):
+        return argparse.Namespace(carpeta=self.carpeta)
+
+    def test_todo_bien(self):
+        with mock.patch.dict(os.environ, {"VT_API_KEY": CLAVE}):
+            self.assertEqual(pr.paso_comprobar(self._args(), gh="gh", ejecutar=Ejecutar()), 0)
+
+    def test_falta_subir_main(self):
+        with mock.patch.dict(os.environ, {"VT_API_KEY": CLAVE}):
+            self.assertEqual(pr.paso_comprobar(self._args(), gh="gh",
+                                               ejecutar=Ejecutar(en_main=False)), 3)
+
+    def test_gh_sin_sesion_y_sin_clave(self):
+        e = Ejecutar()
+        normal = e.__call__
+
+        def sin_sesion(cmd, **kw):
+            sale = normal(cmd, **kw)
+            if cmd[1:3] == ["auth", "status"]:
+                sale.returncode = 1
+            return sale
+        vacio = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, vacio, True)
+        with mock.patch.dict(os.environ, {"VT_API_KEY": "", "LOCALAPPDATA": vacio}):
+            with self.assertRaisesRegex(pr.Error, "gh auth login.*clave de VirusTotal"):
+                pr.paso_comprobar(self._args(), gh="gh", ejecutar=sin_sesion)
+
+    def test_publicar_toma_la_etiqueta_por_defecto(self):
+        with open(pr.ruta_informe(NOMBRE, self.dist), "w") as f:
+            json.dump({"sha_exe": self.sha["exe"], "sha_zip": self.sha["zip"], "ok": True}, f)
+        with open(os.path.join(self.dist, "notas_release.md"), "w") as f:
+            f.write("notas")
+        publicados = [{"name": n, "size": os.path.getsize(os.path.join(self.carpeta, n))}
+                      for n in os.listdir(self.carpeta)]
+        e = Ejecutar(release_existe=False, publicados=publicados)
+        pr.paso_publicar(argparse.Namespace(carpeta=self.carpeta, etiqueta=None), gh="gh",
+                         ejecutar=e)
+        crear = [c for c in e.ordenes if c[1:3] == ["release", "create"]][0]
+        self.assertEqual(crear[3], pr.etiqueta_por_defecto())
+
+
 if __name__ == "__main__":
     unittest.main()

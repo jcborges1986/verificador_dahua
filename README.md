@@ -120,8 +120,11 @@ Además:
   `NetSDK` de Python (`build.bat` lo excluye). Los carga de su carpeta `dll\` (las DLL y
   `dll\python\NetSDK\`); si faltan, el .exe los descarga igual la primera vez que se abre
   (o con `VerificadorDahua.exe --instalar-sdk`). Al final, `build.bat` pregunta si
-  preparar el `.zip` para la Release de GitHub (`dist\Release\`), que va sin la carpeta
-  `dll\`.
+  subir a GitHub: si dices que sí, prepara el `.zip` y el `.exe` de la Release
+  (`dist\Release\`, sin la carpeta `dll\`), los pasa por VirusTotal, enseña el resultado y,
+  si confirmas, publica la Release con `gh` (ver [`tools/publicar_release.py`](tools/publicar_release.py);
+  la clave de VirusTotal va en `%LOCALAPPDATA%\DahuaAuditor\vt_api_key.txt` o en `VT_API_KEY`).
+  Si dices que no, pregunta si preparar solo el `.zip`.
 - **`sdk_extra\`** (opcional, recomendado): las DLL de soporte P2P del NetSDK de Dahua que
   algunas versiones del paquete instalado no traen (`P2PDll.dll`, `p35114_sdk.dll`,
   `dslalien.dll`, `SIPClient.dll` y, si las tienes, `RootCert.cer`, `netServer.pem`,
