@@ -1,6 +1,20 @@
-# Verificador Dahua
+<p align="center">
+  <img src="docs/img/banner.svg" alt="Verificador Dahua: comprueba cámaras, DVR, XVR y NVR Dahua sin cambiar nada" width="100%">
+</p>
 
-*English: [README.en.md](README.en.md)*
+<p align="center">
+  <a href="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml"><img src="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml/badge.svg" alt="Pruebas"></a>
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/github/v/release/jcborges1986/verificador_dahua?label=versi%C3%B3n&color=0f766e" alt="Última versión"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-1d4ed8" alt="Licencia GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/Windows-64%20bits-0078D6" alt="Windows de 64 bits">
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/badge/VirusTotal-an%C3%A1lisis%20en%20la%20release-394EFF?logo=virustotal&logoColor=white" alt="Análisis de VirusTotal en las notas de la release"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/badge/Descargar%20para%20Windows-%C3%BAltima%20versi%C3%B3n-22c55e?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar la última versión"></a>
+</p>
+
+<p align="center"><b>Español</b> · <a href="README.en.md">English</a></p>
 
 Herramienta para **comprobar, sin cambiar nada**, si cámaras, DVR, XVR y NVR Dahua
 tienen vulnerabilidades conocidas o configuraciones peligrosas. Pensada para llevarla en
@@ -21,6 +35,30 @@ un USB a casa del cliente: se abre con doble clic, no se instala y no deja datos
 
 <sub>Capturas con datos de ejemplo: los números de serie, el cliente y las IP no son de
 equipos reales.</sub>
+
+## Inicio rápido
+
+1. **Descarga** de la [última versión](https://github.com/jcborges1986/verificador_dahua/releases/latest)
+   el `.exe` (un solo archivo) o el `.zip` (el mismo programa en carpeta). Si tu antivirus
+   bloquea el `.exe`, usa el `.zip`; en las notas de la versión están su huella SHA-256 y
+   el análisis de VirusTotal.
+2. **Ábrelo con doble clic**, sin instalar. La primera vez pide aceptar la licencia de Dahua
+   y descarga su NetSDK oficial (unos 31 MB, solo esa vez hace falta Internet).
+3. **Elige qué comprobar**: un número de serie, una IP o dominio, los equipos de la red
+   local o una auditoría completa con contraseña. Los resultados quedan en `reportes\`
+   junto al programa. El botón «Ayuda» abre el manual en PDF.
+
+## Qué comprueba, de un vistazo
+
+| Modo | Qué mira | ¿Contraseña? |
+|---|---|:---:|
+| **Número de serie** | Si está en línea, si abre el túnel P2P o da video sin contraseña, Telnet abierto | No |
+| **IP o dominio** | Qué puertos responden y quién contesta, si es un Dahua y su serie, video sin clave, Telnet, P2P sin contraseña y si su acceso está abierto en internet | No |
+| **Red local** | Modelo, firmware, vulnerabilidades (CVE) por modelo y versión, equipos sin inicializar, P2P sin contraseña | No (pide escribir `AUTORIZO`) |
+| **Auditoría completa** | Informe en Word y PDF: nivel de riesgo, alertas con su solución, anexo técnico por equipo, qué vería un atacante e imagen de cada cámara | Sí |
+
+La lista de vulnerabilidades sale de NVD (NIST) y del catálogo KEV de CISA, y se puede poner
+al día desde el programa. El detalle de cada modo está en [Qué hace](#qué-hace).
 
 ---
 

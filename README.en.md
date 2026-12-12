@@ -1,6 +1,20 @@
-# Dahua Verifier
+<p align="center">
+  <img src="docs/img/banner_en.svg" alt="Dahua Verifier: checks Dahua cameras, DVRs, XVRs and NVRs without changing anything" width="100%">
+</p>
 
-*Español: [README.md](README.md)*
+<p align="center">
+  <a href="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml"><img src="https://github.com/jcborges1986/verificador_dahua/actions/workflows/pruebas.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/github/v/release/jcborges1986/verificador_dahua?label=release&color=0f766e" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1d4ed8" alt="GPL-3.0 license"></a>
+  <img src="https://img.shields.io/badge/Windows-64--bit-0078D6" alt="64-bit Windows">
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/badge/VirusTotal-scan%20in%20release%20notes-394EFF?logo=virustotal&logoColor=white" alt="VirusTotal scan in the release notes"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jcborges1986/verificador_dahua/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-latest%20release-22c55e?style=for-the-badge&logo=windows&logoColor=white" alt="Download the latest release"></a>
+</p>
+
+<p align="center"><a href="README.md">Español</a> · <b>English</b></p>
 
 A tool to **check, without changing anything**, whether Dahua cameras, DVRs, XVRs and
 NVRs have known vulnerabilities or dangerous settings. Built to be carried on a USB stick
@@ -22,6 +36,30 @@ on their PC.
 <sub>Screenshots with sample data: the serial numbers, client and IP addresses are not
 from real devices. The program can run in English or Spanish; the screenshots and the
 sample report are in Spanish.</sub>
+
+## Quick start
+
+1. **Download** the `.exe` (a single file) or the `.zip` (the same program as a folder)
+   from the [latest release](https://github.com/jcborges1986/verificador_dahua/releases/latest).
+   If your antivirus blocks the `.exe`, use the `.zip`; the release notes list its SHA-256
+   hash and the VirusTotal scan.
+2. **Double-click it**, no installation. The first time it asks you to accept Dahua's
+   license and downloads the official NetSDK (about 31 MB; Internet is needed only that once).
+3. **Pick what to check**: a serial number, an IP or domain, the devices on the local
+   network, or a full audit with password. Results are saved in `reportes\` next to the
+   program. The «Help» button opens the PDF manual.
+
+## What it checks, at a glance
+
+| Mode | What it looks at | Password? |
+|---|---|:---:|
+| **Serial number** | Whether it is online, whether it opens the P2P tunnel or gives video without a password, open Telnet | No |
+| **IP or domain** | Which ports answer and who answers, whether it is a Dahua and its serial, video without credentials, Telnet, P2P without password and whether its access is open to the internet | No |
+| **Local network** | Model, firmware, vulnerabilities (CVEs) by model and version, uninitialized devices, P2P without password | No (asks you to type `AUTORIZO`) |
+| **Full audit** | Word and PDF report: risk level, alerts with their fix, technical annex per device, what an attacker would see and a snapshot of each camera | Yes |
+
+The vulnerability list comes from NVD (NIST) and CISA's KEV catalog, and can be updated from
+the program. Each mode is described in detail under [What it does](#what-it-does).
 
 ---
 

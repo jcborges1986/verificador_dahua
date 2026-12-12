@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-label="Dahua Verifier">
+  
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#13233b"/>
+    </linearGradient>
+    <linearGradient id="escudo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#155e75"/><stop offset="1" stop-color="#0f3a4d"/>
+    </linearGradient>
+    <pattern id="rejilla" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1e3a5f" stroke-width="1" opacity=".45"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="300" rx="18" fill="url(#fondo)"/>
+  <rect width="1280" height="300" rx="18" fill="url(#rejilla)"/>
+  
+  <g transform="translate(70,56) scale(1.15)">
+    <path d="M70 0 L140 24 V78 C140 120 110 148 70 162 C30 148 0 120 0 78 V24 Z"
+          fill="url(#escudo)" stroke="#5eead4" stroke-width="3"/>
+    <circle cx="70" cy="76" r="38" fill="#0b1220" stroke="#5eead4" stroke-width="4"/>
+    <circle cx="70" cy="76" r="22" fill="#12324a" stroke="#2dd4bf" stroke-width="3"/>
+    <circle cx="62" cy="68" r="6" fill="#a5f3fc" opacity=".8"/>
+    <circle cx="112" cy="128" r="22" fill="#22c55e" stroke="#0b1220" stroke-width="4"/>
+    <path d="M101 128 l8 8 l15 -16" fill="none" stroke="#fff" stroke-width="5"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="290" y="118" font-size="62" font-weight="700" fill="#f8fafc" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">Dahua Verifier</text>
+  <text x="292" y="162" font-size="25" fill="#5eead4" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">Checks Dahua cameras, DVRs, XVRs and NVRs without changing anything</text>
+  <text x="292" y="198" font-size="18" fill="#94a3b8" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">CVEs · P2P without password · video without credentials · Telnet · Word &amp; PDF report</text>
+  <rect x="292" y="222" width="70" height="34" rx="17" fill="#0b1220" stroke="#27415f"/><circle cx="310" cy="239" r="7" fill="#22c55e"/><text x="324" y="245" font-size="17" fill="#cbd5e1" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">OK</text>
+  <rect x="374" y="222" width="106" height="34" rx="17" fill="#0b1220" stroke="#27415f"/><circle cx="392" cy="239" r="7" fill="#f59e0b"/><text x="406" y="245" font-size="17" fill="#cbd5e1" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">Review</text>
+  <rect x="492" y="222" width="86" height="34" rx="17" fill="#0b1220" stroke="#27415f"/><circle cx="510" cy="239" r="7" fill="#ef4444"/><text x="524" y="245" font-size="17" fill="#cbd5e1" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">Risk</text>
+</svg>

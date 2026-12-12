@@ -1,0 +1,31 @@
+name: Idea o mejora / Feature request
+description: Propón algo que el Verificador podría comprobar o hacer mejor / Suggest something the Verifier could check or do better
+labels: ["mejora"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        El Verificador **solo mira**: no cambia contraseñas, cuentas, firmware ni
+        configuración de los equipos, y así seguirá. Las ideas que necesiten escribir en un
+        equipo no entran aquí. **No pongas datos reales** (IP públicas, números de serie
+        completos, contraseñas, nombres de clientes).
+
+        *The Verifier is read-only and will stay that way: ideas that need to write to a
+        device are out of scope. Do not include real data.*
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qué te gustaría / What you would like
+      description: Qué debería comprobar o mostrar, y en qué modo (serie, IP, red local, auditoría) / What it should check or show, and in which mode
+    validations:
+      required: true
+  - type: textarea
+    id: para_que
+    attributes:
+      label: Para qué te sirve / Why it helps
+      description: El caso real en el que lo echaste de menos / The real case where you missed it
+  - type: input
+    id: equipo
+    attributes:
+      label: Equipo y firmware, si aplica / Device and firmware, if relevant
+      placeholder: "NVR4108HS-4KS2/L, V4.001.0000000.2.R"
