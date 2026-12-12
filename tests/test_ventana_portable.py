@@ -607,6 +607,10 @@ class AbrirEnNavegador(unittest.TestCase):
     def test_url_por_ip(self):
         self.assertEqual(vp.url_web_de_fila(red()), "http://192.168.1.20")
         self.assertEqual(vp.url_web_de_fila(red(puerto_http="8080")), "http://192.168.1.20:8080")
+        # En la red local 'web' es el código HTTP, no el puerto.
+        self.assertEqual(vp.url_web_de_fila(red(web="401", puerto_http="80")),
+                         "http://192.168.1.20")
+        self.assertEqual(vp.url_web_de_fila(red(web="401")), "http://192.168.1.20")
         ip = {"ip": "203.0.113.5", "origen": "ip", "puerto_pedido": None,
               "puertos_abiertos": {37777: "NetSDK", 443: "HTTPS"}}
         self.assertEqual(vp.url_web_de_fila(ip), "https://203.0.113.5")

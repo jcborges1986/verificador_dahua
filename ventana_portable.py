@@ -1600,8 +1600,12 @@ class VentanaPortable(tk.Tk):
 _PUERTOS_HTTPS = (443, 8443)
 
 
-def _puerto_de_texto(texto):
-    m = re.match(r"\s*(\d{1,5})\b", str(texto or ""))
+def _puerto_de_texto(texto, con_dos_puntos=False):
+    """El número del principio de 'texto'. Con 'con_dos_puntos', solo el de «80: …»:
+    en la red local 'web' es el código HTTP («401»), no el puerto (visto real
+    12/12/2026: abría http://192.168.1.59:401/)."""
+    m = re.match(r"\s*(\d{1,5})\s*:" if con_dos_puntos else r"\s*(\d{1,5})\b",
+                 str(texto or ""))
     return int(m.group(1)) if m else None
 
 
@@ -1617,7 +1621,7 @@ def url_web_de_fila(fila):
     abiertos = fila.get("puertos_abiertos") or {}
     web = [p for p in (fila.get("puerto_pedido"), 80, 8080, 443, 8443)
            if p and p in abiertos and "NetSDK" not in str(abiertos[p])]
-    puerto = (_puerto_de_texto(fila.get("web")) or _puerto_de_texto(fila.get("puerto_http"))
+    puerto = (_puerto_de_texto(fila.get("web"), con_dos_puntos=True) or _puerto_de_texto(fila.get("puerto_http"))
               or (web[0] if web else 80))
     https = puerto in _PUERTOS_HTTPS
     esquema = "https" if https else "http"
