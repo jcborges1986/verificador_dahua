@@ -1,7 +1,12 @@
 name: Pruebas
 
 on:
+  # Solo ramas: las etiquetas (v1.0.0) apuntan al commit con el que se compiló la Release,
+  # ya probado en main, y no se mueven para dejar verde una prueba (12/12/2026: mover v1.0.0
+  # a un commit solo de pruebas hizo que el verificador publicado avisara de una versión
+  # nueva que no existía; ver actualizaciones.py).
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
