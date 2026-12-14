@@ -57,7 +57,7 @@ class VersionInfo(unittest.TestCase):
 
     def test_archivo_para_pyinstaller(self):
         texto = vi.texto_pyinstaller()
-        self.assertIn("filevers=(1, 0, 0, 0)", texto)
+        self.assertIn("filevers=(1, 0, 1, 0)", texto)
         for valor in (vi.PRODUCTO, vi.EMPRESA, vi.DESCRIPCION, vi.COPYRIGHT,
                       vi.NOMBRE_ORIGINAL):
             self.assertIn(repr(valor), texto)

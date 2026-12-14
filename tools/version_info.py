@@ -14,7 +14,7 @@ Deja el archivo de versión que PyInstaller lee con --version-file.
 # Copyright (C) 2026 Juan Borges. Licencia GPL-3.0 (ver LICENSE).
 import sys
 
-VERSION = (1, 0, 0, 0)
+VERSION = (1, 0, 1, 0)
 PRODUCTO = "Verificador Dahua"
 EMPRESA = "Juan Borges"
 DESCRIPCION = "Verificador Dahua - comprobación de seguridad de equipos Dahua (solo lectura)"
