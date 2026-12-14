@@ -23,7 +23,7 @@ PAQUETES = (
     ("python-docx", "informe Word de la auditoría completa", None),
     ("lxml", "lectura y escritura de XML (informe Word)", None),
     ("pillow", "imágenes del informe", "MIT-CMU (HPND)"),
-    ("fpdf2", "PDF de los informes de personas y del recorrido", "LGPL-3.0-only"),
+    ("fpdf2", "PDF de los informes en una PC sin Microsoft Word", "LGPL-3.0-only"),
     ("fonttools", "fuentes (lo usan fpdf2 y Pillow)", None),
     ("requests", "consultas web (equipos, NVD, CISA)", None),
     ("urllib3", "conexiones HTTP (lo usa requests)", None),

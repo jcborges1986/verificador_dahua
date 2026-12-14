@@ -10370,8 +10370,55 @@ def _fallo_informe(que, error):
     print(f"[!!] INFORME INCOMPLETO: no se pudo {que}: {error}")
 
 
+# Informes principales (PDF o, si no se pudo, .docx) guardados desde
+# empezar_tarea_informes(), para que la ventana ofrezca abrirlos al terminar.
+_INFORMES_TAREA = []
+
+
 def empezar_tarea_informes():
     _FALLOS_TAREA.clear()
+    _INFORMES_TAREA.clear()
+
+
+def informes_tarea():
+    """Rutas de los informes principales guardados desde empezar_tarea_informes(); el
+    último es el consolidado si hubo varios equipos."""
+    return [r for r in _INFORMES_TAREA if os.path.exists(r)]
+
+
+def abrir_documento(ruta):
+    """Abre un informe en esta PC: con el programa que tenga para los PDF y, si no hay
+    ninguno (PC sin lector de PDF), con Microsoft Edge, que viene con Windows y abre los
+    PDF. True si se pudo."""
+    if not ruta or not os.path.exists(ruta):
+        return False
+    if os.name != "nt":
+        try:
+            subprocess.Popen(["xdg-open", ruta], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return True
+        except OSError:
+            return False
+    try:
+        os.startfile(ruta)  # noqa: S606
+        return True
+    except OSError:  # sin programa asociado a .pdf (WinError 1155)
+        log.info("Sin programa para abrir %s; se prueba con Edge", ruta, exc_info=True)
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"),
+                 os.environ.get("LOCALAPPDATA")):
+        edge = os.path.join(base or "", "Microsoft", "Edge", "Application", "msedge.exe")
+        if base and os.path.exists(edge):
+            try:
+                subprocess.Popen([edge, os.path.abspath(ruta)])
+                return True
+            except OSError:
+                log.debug("Edge no abrió %s", ruta, exc_info=True)
+    try:   # el navegador predeterminado, como último recurso
+        import pathlib
+        return bool(webbrowser.open(pathlib.Path(os.path.abspath(ruta)).as_uri()))
+    except Exception:
+        log.debug("No se pudo abrir %s", ruta, exc_info=True)
+        return False
 
 
 def fallos_tarea_informes():
@@ -10517,7 +10564,37 @@ def _limpiezas_recientes(dev, dias=30):
     return lineas
 
 
+def _hay_word():
+    """¿Hay Microsoft Word instalado (su objeto COM registrado)?"""
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"Word.Application\CLSID"):
+            return True
+    except OSError:
+        return False
+
+
 def _word_a_pdf(ruta_docx):
+    """El PDF del .docx. Con el Word instalado si lo hay (sale idéntico al Word) y, si
+    no hay Word o falla, con docx_a_pdf (fpdf2, que va dentro del programa): así hay
+    PDF también en una PC sin Office. Devuelve la ruta del PDF o None si no se pudo."""
+    pdf = _pdf_con_word(ruta_docx) if _hay_word() else None
+    if pdf:
+        return pdf
+    try:
+        import docx_a_pdf
+    except ImportError:
+        log.debug("Sin docx_a_pdf", exc_info=True)
+        return None
+    pdf = docx_a_pdf.convertir(ruta_docx)
+    if pdf:
+        log.info("PDF hecho sin Word: %s", pdf)
+    return pdf
+
+
+def _pdf_con_word(ruta_docx):
     """Convierte con el Word instalado (sin paquetes extra, por PowerShell).
     Devuelve la ruta del PDF o None si no hay Word o falló."""
     pdf = os.path.splitext(ruta_docx)[0] + ".pdf"
@@ -10638,7 +10715,8 @@ def _agregar_bloque_firma(documento, autor=None, lugar=None):
 def exportar_resumen_cliente(resultados, ruta_docx, cliente=None, autor=None):
     """Resumen corto para mandar al cliente (aparte del Word técnico): riesgo,
     problemas principales en lenguaje sencillo, indicios de compromiso y lo
-    que ya se hizo. Se guarda en PDF si hay Word instalado; si no, en .docx.
+    que ya se hizo. Se guarda en PDF (con Word o, sin Word, con docx_a_pdf); si no se pudo
+    pasar a PDF, en .docx.
     Devuelve la ruta del archivo o None."""
     try:
         documento = docx.Document()
@@ -11540,7 +11618,7 @@ def exportar_informe_cumplimiento(resultados, ruta_docx, cliente=None, autor=Non
     """Informe aparte para la administración o el responsable de seguridad:
     alcance y metodología, tabla de requisitos por equipo (RGPD, LOPDGDD,
     ENS, ISO 27001, UNE-EN 62676) con estado y evidencia, y la lista de
-    comprobaciones presenciales. En PDF si hay Word; si no, .docx."""
+    comprobaciones presenciales. En PDF (con o sin Word); si no se pudo, .docx."""
     try:
         documento = docx.Document()
         _preparar_estilos(documento, cliente, "Informe de cumplimiento normativo")
@@ -14127,15 +14205,15 @@ def _gestionar_reportes(resultados, modo_seguridad, resumen_conexion, auto, si):
                                           cliente=cliente, autor=autor)
                     print(f"[✔] Informe guardado con éxito como '{ruta_docx}'.")
                     guardados.append(ruta_docx)
-                    # El mismo informe en PDF (con el Word instalado), para
+                    # El mismo informe en PDF (con Word o, sin Word, con docx_a_pdf), para
                     # entregar sin que se pueda editar. El .docx se conserva.
                     pdf_informe = _word_a_pdf(ruta_docx)
                     if pdf_informe:
                         print(f"[✔] Informe en PDF: '{pdf_informe}'.")
                         guardados.append(pdf_informe)
                     else:
-                        print("[i] No se pudo generar el PDF del informe (hace falta Microsoft "
-                              "Word en esta PC); queda el .docx.")
+                        print("[i] No se pudo generar el PDF del informe; queda el .docx.")
+                    _INFORMES_TAREA.append(pdf_informe or ruta_docx)
                     if auto and modo_seguridad and not consolidado:
                         resumen = exportar_resumen_cliente(
                             resultados, os.path.splitext(ruta_docx)[0] + _sufijo("_resumen_cliente") + ".docx",

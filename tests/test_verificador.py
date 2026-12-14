@@ -100,7 +100,8 @@ class SinElAuditor(unittest.TestCase):
         """Si un módulo que va dentro importara algo excluido, fallaría en el .exe."""
         fuera = set(re.findall(r"--exclude-module (\S+)", self._linea_build()))
         for nombre in ("verificador.py", "portable.py", "ventana_portable.py", "autor.py",
-                       "movimiento_lateral.py", "exportar_excel.py", "cifrado_informes.py"):
+                       "movimiento_lateral.py", "exportar_excel.py", "cifrado_informes.py",
+                       "docx_a_pdf.py"):
             with open(os.path.join(RAIZ, nombre), encoding="utf-8") as f:
                 arbol = ast.parse(f.read())
             for n in ast.walk(arbol):

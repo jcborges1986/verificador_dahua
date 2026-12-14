@@ -1258,8 +1258,17 @@ class VentanaPortable(tk.Tk):
                 aviso = (f"Se auditaron {hubo} de {len(objetivos)} equipos (los que no "
                          f"conectaron están en el informe consolidado y en el Registro)."
                          if varios and hubo < len(objetivos) else "Informe(s) guardado(s).")
-                if messagebox.askyesno("Auditoría completa", f"{aviso} ¿Abrir la carpeta de "
-                                       f"resultados?", parent=self):
+                # El informe se abre aquí mismo (pedido 14/12/2026): con el lector de PDF
+                # de la PC o, si no tiene, con Edge. Con varios equipos, el consolidado.
+                informes = ns.informes_tarea()
+                if informes:
+                    cual = "el informe consolidado" if varios else "el informe"
+                    if messagebox.askyesno("Auditoría completa", f"{aviso} ¿Abrir {cual} "
+                                           f"ahora?", parent=self):
+                        if not ns.abrir_documento(informes[-1]):
+                            self.abrir_resultados()
+                elif messagebox.askyesno("Auditoría completa", f"{aviso} ¿Abrir la carpeta de "
+                                         f"resultados?", parent=self):
                     self.abrir_resultados()
             elif not varios and ns.es_motivo_credenciales(ns.ultimo_motivo_reporte()):
                 # Visto real 07/12/2026: con la contraseña mal escrita acababa en «No

@@ -94,7 +94,7 @@ class Armar(unittest.TestCase):
         sin_licencia = set()
         for archivo in ("netsd.py", "portable.py", "ventana_portable.py", "verificador.py",
                         "movimiento_lateral.py", "exportar_excel.py", "ubicacion.py",
-                        "netsd_diagnostico_p2p.py", "sello_tiempo.py"):
+                        "netsd_diagnostico_p2p.py", "sello_tiempo.py", "docx_a_pdf.py"):
             with open(os.path.join(RAIZ, archivo), encoding="utf-8") as f:
                 arbol = ast.parse(f.read())
             for n in ast.walk(arbol):

@@ -81,7 +81,9 @@ whether it is a Dahua and its serial, and whether its access is open to the inte
 
 **Report of the full audit with password** (Word and PDF): cover page with the risk
 level, what to do about it, technical annex per device, alerts with their fix, what an
-attacker would see from the recorder, and a snapshot of each camera.
+attacker would see from the recorder, and a snapshot of each camera. The PDF is made
+even on a PC without Microsoft Office or a PDF reader, and when it finishes the verifier
+offers to open it.
 
 <a href="docs/ejemplo/Sample_report.pdf"><img src="docs/img/en/report_cover.png" width="32%" alt="Cover page and client summary"></a>
 <a href="docs/ejemplo/Sample_report.pdf"><img src="docs/img/en/report_alerts.png" width="32%" alt="Security alerts"></a>

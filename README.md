@@ -80,7 +80,8 @@ si es un Dahua y su serie, y si su acceso está abierto en internet.
 
 **Informe de la auditoría completa con contraseña** (Word y PDF): portada con el nivel de
 riesgo, qué conviene hacer, anexo técnico por equipo, alertas con su solución, qué vería
-un atacante desde el grabador y la imagen de cada cámara.
+un atacante desde el grabador y la imagen de cada cámara. El PDF se hace también en una
+PC sin Microsoft Office ni lector de PDF, y al terminar el verificador ofrece abrirlo.
 
 <a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_portada.png" width="32%" alt="Portada y resumen para el cliente"></a>
 <a href="docs/ejemplo/Informe_ejemplo.pdf"><img src="docs/img/informe_alertas.png" width="32%" alt="Alertas de seguridad"></a>

@@ -4,8 +4,8 @@ equipo INVENTADO, para enseñarlo (README) sin datos de nadie.
     python tools\\informe_ejemplo.py [carpeta de salida]     (por defecto docs\\ejemplo)
     python tools\\informe_ejemplo.py --en [carpeta]          (en inglés, para README.en.md)
 
-Deja Informe_ejemplo.docx (en inglés, Sample_report.docx) y, si hay Microsoft Word, su
-PDF. Usa las mismas funciones que una auditoría real (alertas, nivel de riesgo,
+Deja Informe_ejemplo.docx (en inglés, Sample_report.docx) y su PDF (con Microsoft Word
+si lo hay; si no, con docx_a_pdf). Usa las mismas funciones que una auditoría real (alertas, nivel de riesgo,
 puntuación, CVE de cve_dahua.json y el Word): solo los datos del equipo son de mentira.
 
 También lleva «Qué vería un atacante desde el grabador» (lo que el grabador sabe de su
@@ -317,7 +317,7 @@ def main(argv=None):
     print(f"[i] {dev.get('revision_imagenes')}")
     print(f"[✔] {ruta}")
     pdf = netsd._word_a_pdf(ruta)
-    print(f"[✔] {pdf}" if pdf else "[i] Sin PDF (hace falta Microsoft Word).")
+    print(f"[✔] {pdf}" if pdf else "[i] No se pudo hacer el PDF.")
     return 0
 
 
